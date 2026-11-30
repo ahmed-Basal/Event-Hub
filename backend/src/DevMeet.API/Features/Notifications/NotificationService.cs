@@ -1,0 +1,256 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Threading.Channels;
+using Microsoft.EntityFrameworkCore;
+using StackExchange.Redis;
+
+namespace DevMeet.API.Features.Notifications;
+
+public sealed record NotificationDto(
+    string Id,
+    string Type,
+    string Message,
+    string? TargetUrl,
+    bool IsRead,
+    DateTimeOffset CreatedAt,
+    string? ActorUsername,
+    string? ActorDisplayName,
+    string? ActorImage);
+
+public interface INotificationService
+{
+    Task SendAsync(
+        string recipientId,
+        NotificationType type,
+        string message,
+        string? actorId = null,
+        string? targetUrl = null,
+        CancellationToken ct = default);
+
+    Task SendToManyAsync(
+        IEnumerable<string> recipientIds,
+        NotificationType type,
+        string message,
+        string? actorId = null,
+        string? targetUrl = null,
+        CancellationToken ct = default);
+}
+
+public sealed class SseNotificationBroker(
+    IConnectionMultiplexer? redis = null,
+    ILogger<SseNotificationBroker>? logger = null)
+{
+    private sealed record SseTicket(string UserId, DateTimeOffset ExpiresAt);
+
+    private static readonly TimeSpan TicketLifetime = TimeSpan.FromSeconds(30);
+    private const string TicketPrefix = "devmeet:sse:ticket:";
+    private const string ChannelPrefix = "devmeet:sse:user:";
+
+    private readonly ConcurrentDictionary<string, SseTicket> _tickets = new();
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<Guid, Channel<NotificationDto>>> _subscribers = new();
+    private int _redisSubscribed;
+
+    public string CreateTicket(string userId)
+    {
+        foreach (var kvp in _tickets)
+        {
+            if (kvp.Value.ExpiresAt < DateTimeOffset.UtcNow)
+                _tickets.TryRemove(kvp.Key, out _);
+        }
+
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+        _tickets[token] = new SseTicket(userId, DateTimeOffset.UtcNow.Add(TicketLifetime));
+        return token;
+    }
+
+    public string? RedeemTicket(string ticket)
+    {
+        if (string.IsNullOrWhiteSpace(ticket) || !_tickets.TryRemove(ticket, out var entry))
+            return null;
+
+        return entry.ExpiresAt >= DateTimeOffset.UtcNow ? entry.UserId : null;
+    }
+
+    public async Task<string> CreateTicketAsync(string userId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        if (redis is { IsConnected: true })
+        {
+            var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+            await redis.GetDatabase().StringSetAsync($"{TicketPrefix}{token}", userId, TicketLifetime);
+            return token;
+        }
+
+        return CreateTicket(userId);
+    }
+
+    public async Task<string?> RedeemTicketAsync(string ticket, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        if (string.IsNullOrWhiteSpace(ticket))
+            return null;
+
+        if (redis is { IsConnected: true })
+        {
+            var value = await redis.GetDatabase().StringGetDeleteAsync($"{TicketPrefix}{ticket}");
+            return value.HasValue ? value.ToString() : null;
+        }
+
+        return RedeemTicket(ticket);
+    }
+
+    public async IAsyncEnumerable<NotificationDto> SubscribeAsync(
+        string userId,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
+        EnsureRedisSubscription();
+
+        var subscriptionId = Guid.NewGuid();
+        var channel = Channel.CreateBounded<NotificationDto>(new BoundedChannelOptions(64)
+        {
+            FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = true,
+            SingleWriter = false
+        });
+
+        var userSubs = _subscribers.GetOrAdd(userId, _ => new ConcurrentDictionary<Guid, Channel<NotificationDto>>());
+        userSubs[subscriptionId] = channel;
+
+        try
+        {
+            while (await channel.Reader.WaitToReadAsync(ct))
+            {
+                while (channel.Reader.TryRead(out var item))
+                    yield return item;
+            }
+        }
+        finally
+        {
+            if (_subscribers.TryGetValue(userId, out var subs))
+            {
+                subs.TryRemove(subscriptionId, out _);
+                if (subs.IsEmpty) _subscribers.TryRemove(userId, out _);
+            }
+            channel.Writer.TryComplete();
+        }
+    }
+
+    public async ValueTask PublishAsync(string userId, NotificationDto notification, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        if (redis is { IsConnected: true })
+        {
+            EnsureRedisSubscription();
+            var json = JsonSerializer.Serialize(notification);
+            await redis.GetSubscriber().PublishAsync(RedisChannel.Literal($"{ChannelPrefix}{userId}"), json);
+            return;
+        }
+
+        DeliverLocally(userId, notification);
+    }
+
+    private void DeliverLocally(string userId, NotificationDto notification)
+    {
+        if (_subscribers.TryGetValue(userId, out var userSubs))
+        {
+            foreach (var channel in userSubs.Values)
+                channel.Writer.TryWrite(notification);
+        }
+    }
+
+    private void EnsureRedisSubscription()
+    {
+        if (redis is null || !redis.IsConnected)
+            return;
+
+        if (Interlocked.CompareExchange(ref _redisSubscribed, 1, 0) != 0)
+            return;
+
+        try
+        {
+            redis.GetSubscriber().Subscribe(RedisChannel.Pattern($"{ChannelPrefix}*"), (channel, value) =>
+            {
+                if (value.IsNullOrEmpty) return;
+
+                var channelName = channel.ToString();
+                if (!channelName.StartsWith(ChannelPrefix, StringComparison.Ordinal))
+                    return;
+
+                var recipientId = channelName[ChannelPrefix.Length..];
+                try
+                {
+                    var dto = JsonSerializer.Deserialize<NotificationDto>(value.ToString());
+                    if (dto is not null)
+                        DeliverLocally(recipientId, dto);
+                }
+                catch (JsonException ex)
+                {
+                    logger?.LogWarning(ex, "Failed to deserialize Redis SSE notification for user {UserId}.", recipientId);
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            Interlocked.Exchange(ref _redisSubscribed, 0);
+            logger?.LogWarning(ex, "Failed to subscribe to Redis SSE pattern channel.");
+        }
+    }
+}
+
+public sealed class NotificationService(
+    AppDbContext db,
+    SseNotificationBroker broker) : INotificationService
+{
+    public Task SendAsync(
+        string recipientId,
+        NotificationType type,
+        string message,
+        string? actorId = null,
+        string? targetUrl = null,
+        CancellationToken ct = default)
+        => SendToManyAsync([recipientId], type, message, actorId, targetUrl, ct);
+
+    public async Task SendToManyAsync(
+        IEnumerable<string> recipientIds,
+        NotificationType type,
+        string message,
+        string? actorId = null,
+        string? targetUrl = null,
+        CancellationToken ct = default)
+    {
+        var distinct = recipientIds.Where(id => !string.IsNullOrWhiteSpace(id) && id != actorId).Distinct().ToList();
+        if (distinct.Count == 0) return;
+
+        var actor = string.IsNullOrWhiteSpace(actorId)
+            ? null
+            : await db.Users.AsNoTracking()
+                .Where(u => u.Id == actorId)
+                .Select(u => new { u.UserName, u.DisplayName, u.Picture })
+                .FirstOrDefaultAsync(ct);
+
+        var entities = distinct.Select(rid => Notification.Create(rid, type, message, actorId, targetUrl)).ToList();
+        db.Notifications.AddRange(entities);
+        await db.SaveChangesAsync(ct);
+
+        foreach (var entity in entities)
+        {
+            var dto = new NotificationDto(
+                entity.Id,
+                entity.Type.ToString(),
+                entity.Message,
+                entity.TargetUrl,
+                entity.IsRead,
+                entity.CreatedAt,
+                actor?.UserName,
+                actor?.DisplayName,
+                actor?.Picture);
+
+            await broker.PublishAsync(entity.RecipientId, dto, ct);
+        }
+    }
+}

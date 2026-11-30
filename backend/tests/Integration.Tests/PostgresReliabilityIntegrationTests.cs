@@ -1,8 +1,8 @@
-using Activities.Module.Domain;
-using Activities.Module.Infrastructure;
+using DevMeet.API;
+using DevMeet.API.Features.Activities;
+using DevMeet.API.Features.Payments;
 using Microsoft.EntityFrameworkCore;
-using Payments.Module.Domain;
-using Payments.Module.Infrastructure;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace Integration.Tests;
@@ -21,11 +21,8 @@ public sealed class PostgresReliabilityIntegrationTests : IAsyncLifetime
     {
         await _postgres.StartAsync();
 
-        await using var payDb = CreatePaymentsDbContext();
-        await payDb.Database.EnsureCreatedAsync();
-
-        await using var actDb = CreateActivitiesDbContext();
-        await actDb.Database.EnsureCreatedAsync();
+        await using var db = CreateDbContext();
+        await db.Database.MigrateAsync();
     }
 
     public async Task DisposeAsync()
@@ -33,20 +30,12 @@ public sealed class PostgresReliabilityIntegrationTests : IAsyncLifetime
         await _postgres.DisposeAsync();
     }
 
-    private PaymentsDbContext CreatePaymentsDbContext()
+    private AppDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<PaymentsDbContext>()
+        var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(_postgres.GetConnectionString())
             .Options;
-        return new PaymentsDbContext(options);
-    }
-
-    private ActivitiesDbContext CreateActivitiesDbContext()
-    {
-        var options = new DbContextOptionsBuilder<ActivitiesDbContext>()
-            .UseNpgsql(_postgres.GetConnectionString())
-            .Options;
-        return new ActivitiesDbContext(options);
+        return new AppDbContext(options);
     }
 
     [Fact]
@@ -54,17 +43,17 @@ public sealed class PostgresReliabilityIntegrationTests : IAsyncLifetime
     {
         var eventId = $"evt_{Guid.NewGuid():N}";
 
-        await using (var db1 = CreatePaymentsDbContext())
+        await using (var db1 = CreateDbContext())
         {
             db1.ProcessedWebhookEvents.Add(ProcessedWebhookEvent.Create(eventId, "checkout.session.completed", "ord-1"));
             await db1.SaveChangesAsync();
         }
 
-        await using (var db2 = CreatePaymentsDbContext())
+        await using (var db2 = CreateDbContext())
         {
             db2.ProcessedWebhookEvents.Add(ProcessedWebhookEvent.Create(eventId, "checkout.session.completed", "ord-1"));
             var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
-            var pgEx = Assert.IsType<Npgsql.PostgresException>(ex.InnerException);
+            var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
             Assert.Equal("23505", pgEx.SqlState);
         }
     }
@@ -74,13 +63,13 @@ public sealed class PostgresReliabilityIntegrationTests : IAsyncLifetime
     {
         var scopeKey = $"checkout:user1:act1:{Guid.NewGuid()}";
 
-        await using (var db1 = CreatePaymentsDbContext())
+        await using (var db1 = CreateDbContext())
         {
             db1.IdempotencyRecords.Add(IdempotencyRecord.Create(scopeKey, 200, "{\"orderId\":\"ord-1\"}", TimeSpan.FromMinutes(30)));
             await db1.SaveChangesAsync();
         }
 
-        await using (var db2 = CreatePaymentsDbContext())
+        await using (var db2 = CreateDbContext())
         {
             var cached = await db2.IdempotencyRecords.AsNoTracking()
                 .FirstOrDefaultAsync(r => r.ScopeKey == scopeKey);
@@ -95,17 +84,17 @@ public sealed class PostgresReliabilityIntegrationTests : IAsyncLifetime
     {
         var actId = $"act-{Guid.NewGuid():N}";
 
-        await using (var db1 = CreateActivitiesDbContext())
+        await using (var db1 = CreateDbContext())
         {
             var act = Activity.Create("Capacity Event", "Desc", "backend", DateTimeOffset.UtcNow.AddDays(3), "Cairo", "Venue", 30.0, 31.0, id: actId, maxCapacity: 2);
-            act.AddAttendee("host-1", isHost: true, raiseEvent: false);
-            act.AddAttendee("user-2", isHost: false, raiseEvent: false);
+            act.AddAttendee("host-1", isHost: true);
+            act.AddAttendee("user-2", isHost: false);
             act.JoinWaitlist("user-3");
             db1.Activities.Add(act);
             await db1.SaveChangesAsync();
         }
 
-        await using (var db2 = CreateActivitiesDbContext())
+        await using (var db2 = CreateDbContext())
         {
             var act = await db2.Activities
                 .Include(a => a.Attendees)
@@ -118,7 +107,7 @@ public sealed class PostgresReliabilityIntegrationTests : IAsyncLifetime
             await db2.SaveChangesAsync();
         }
 
-        await using (var db3 = CreateActivitiesDbContext())
+        await using (var db3 = CreateDbContext())
         {
             var act = await db3.Activities
                 .Include(a => a.Attendees)

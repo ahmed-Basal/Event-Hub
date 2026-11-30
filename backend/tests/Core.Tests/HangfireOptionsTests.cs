@@ -1,5 +1,5 @@
-using DevMeet.API.Options;
-using DevMeet.Shared.Jobs;
+using DevMeet.API.Shared;
+using DevMeet.API.Shared.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 

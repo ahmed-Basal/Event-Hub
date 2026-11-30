@@ -1,299 +1,252 @@
-# 🏛️ DevMeet Egypt — Full-Stack Platform
+<p align="center">
+  <picture>
+    <source srcset="docs/assets/devmeet-logo-static.png" media="(prefers-reduced-motion: reduce)" />
+    <source srcset="docs/assets/devmeet-logo-animated.gif" type="image/gif" />
+    <img
+      src="docs/assets/devmeet-logo-static.png"
+      alt="DevMeet Egypt logo"
+      width="120"
+      height="120"
+    />
+  </picture>
+</p>
 
-[![.NET 11](https://img.shields.io/badge/.NET-11.0%20(Preview)-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
-[![React 19](https://img.shields.io/badge/React-19.2-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Scalar API](https://img.shields.io/badge/Scalar-API%20Reference-059669?style=for-the-badge&logo=openapiinitiative&logoColor=white)](https://scalar.com/)
-[![Vite](https://img.shields.io/badge/Vite-8.3-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Docker Compose](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
-[![CI Pipeline](https://github.com/ahmed-Basal/Event-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmed-Basal/Event-Hub/actions/workflows/ci.yml)
-[![CD Pipeline](https://github.com/ahmed-Basal/Event-Hub/actions/workflows/cd.yml/badge.svg)](https://github.com/ahmed-Basal/Event-Hub/actions/workflows/cd.yml)
+<h1 align="center">DevMeet Egypt</h1>
 
-> **DevMeet Egypt** is an enterprise-grade full-stack platform for discovering, organizing, and managing developer conferences, workshops, and tech meetups across Egypt. Built with **ASP.NET Core (Clean Architecture + CQRS + DDD)** and a modern **React 19 SPA (Vite + TypeScript + TanStack Query + MUI)**.
+<p align="center">
+  <strong>Open-source meetup and ticketing platform for Egypt's developer community.</strong>
+</p>
+
+<p align="center">
+  <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-11.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 11" /></a>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-15.3-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js 15" /></a>
+  <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19.1-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" /></a>
+  <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 17" /></a>
+  <a href="https://www.keycloak.org/"><img src="https://img.shields.io/badge/Keycloak-26.1-4D4D4D?style=for-the-badge&logo=keycloak&logoColor=white" alt="Keycloak 26" /></a>
+  <img src="https://img.shields.io/badge/Playwright_E2E-13_passing-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright E2E 13 passing" />
+  <a href="https://github.com/ahmed-Basal/Event-Hub"><img src="https://img.shields.io/github/stars/ahmed-Basal/Event-Hub?style=for-the-badge" alt="GitHub stars" /></a>
+  <a href="https://github.com/ahmed-Basal/Event-Hub/commits"><img src="https://img.shields.io/github/last-commit/ahmed-Basal/Event-Hub?style=for-the-badge" alt="Last commit" /></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/activities.png" alt="DevMeet Egypt events discovery feed with filters and meetup cards" width="900" />
+</p>
+
+## What is DevMeet?
+
+**DevMeet Egypt** brings meetup discovery, Stripe ticket sales, live SignalR discussions, and real-time SSE notifications into one self-hostable platform built for Egyptian tech communities. Organizers create and manage events with Egyptian city/venue autocomplete and automated waitlists, while admins moderate events, manage RBAC roles, issue refunds, and inspect audit logs from a unified dashboard.
+
+Powered by a single-project **.NET 11 Vertical Slice** API (`FastEndpoints`, `EF Core`, `Hangfire`, `SignalR`), a **Next.js 15 App Router** BFF frontend (`React 19`, `MUI v7`, `TanStack Query`), **Keycloak 26.1** OIDC, and a full **Seq + Jaeger + Prometheus + Grafana** observability stack.
+
+If this project helps your community or architecture reference, a star helps others discover it.
 
 ---
 
-## 📑 Table of Contents
+## Quick Start
 
-- [System Architecture](#-system-architecture)
-- [API Documentation & Versioning (Scalar)](#-api-documentation--versioning-scalar)
-- [Core Engineering Highlights](#-core-engineering-highlights)
-- [Security & Rate Limiting](#-security--rate-limiting)
-- [API Endpoints Reference](#-api-endpoints-reference)
-- [Quick Start Guide](#-quick-start-guide)
-- [Project Structure](#-project-structure)
-- [Observability & Monitoring](#-observability--monitoring)
-- [CI/CD Pipelines](#-cicd-pipelines)
-- [License](#-license)
+> **Prerequisite:** Docker Desktop running locally.
 
----
+```bash
+git clone https://github.com/ahmed-Basal/Event-Hub.git
+cd Event-Hub
+cp .env.example .env    # PowerShell: Copy-Item .env.example .env
+docker compose up --build
+# -> Open http://localhost:3000  (admin@test.com / Pa$$w0rd)
+```
 
-## 🏛 System Architecture
+For production-mode containers with one-shot EF Core migrations (`--migrate-only`) and seeding disabled:
 
-> 📘 **For in-depth architectural specifications, complete C4 Model diagrams (Context, Container, Component, Dynamic), sequence flows, and ADRs, see the comprehensive [ARCHITECTURE.md](file:///c:/Users/ahmed/OneDrive/Desktop/FullStackDotNEtREACT/ARCHITECTURE.md) blueprint.**
-
-The solution adheres strictly to **Clean Architecture** (Onion Architecture) principles and the **CQRS (Command Query Responsibility Segregation)** pattern:
-
-```text
-┌──────────────────────────────────────────────────────────────┐
-│                    1. UI Layer (src/UI)                      │
-│   React 19 SPA (Vite + TypeScript + TanStack Query + MUI)    │
-│            └───(Vite Reverse Proxy: /api, /scalar)───┐        │
-└───────────────────────────────────────────────────────│──────┘
-                                                        ▼
-┌──────────────────────────────────────────────────────────────┐
-│                    2. API Layer (src/API)                    │
-│   Controllers, Security, Versioning, RFC 7807, Scalar OpenAPI│
-└───────────────────────────────┬──────────────────────────────┘
-                                │ Calls MediatR / Injects Core
-                                ▼
-┌──────────────────────────────────────────────────────────────┐
-│                   3. Core Layer (src/Core)                   │
-│   ├── Domain: Rich Entities, Aggregates, BaseEntity, Slugs   │
-│   └── Application: CQRS Slices, Validation, Contracts, DI    │
-└───────────────────────────────▲──────────────────────────────┘
-                                │ Implements IAppDbContext,
-                                │ IUserAccessor, ITokenService
-┌───────────────────────────────┴──────────────────────────────┐
-│            4. Infrastructure Layer (src/Infrastructure)      │
-│   ├── Data: EF Core, DevMeetDbContext, Migrations, Seed      │
-│   └── Security: JWT TokenService, Claims, Auth Policies      │
-└───────────────────────────────┬──────────────────────────────┘
-                                ▼
-                  PostgreSQL 17 Database
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
 ---
 
-## 📖 API Documentation & Versioning (Scalar)
+## Screenshots (Product, Roles &amp; Observability)
 
-The API is fully documented and interactively testable using **[Scalar.AspNetCore](https://github.com/scalar/scalar)**, providing modern, dark-themed, and responsive interactive documentation with integrated **JWT Bearer Authentication**.
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/home.png" alt="DevMeet Egypt guest landing page" width="430" />
+      <br /><sub><b>Guest View — Landing Page</b> — Featured Egyptian tech meetups &amp; tracks</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/activity-details.png" alt="User view of event details with live SignalR chat" width="430" />
+      <br /><sub><b>User View — Event Details</b> — RSVP, location map &amp; live SignalR chat</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/create-activity.png" alt="Organizer Create Activity form with Egyptian city autocomplete" width="430" />
+      <br /><sub><b>Organizer Role — Create Event</b> — Egyptian city &amp; venue autocomplete with coordinates</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/admin.png" alt="Admin Control Center with Users and Roles RBAC matrix" width="430" />
+      <br /><sub><b>Admin &amp; RBAC Roles View</b> — Assign/revoke roles, Stripe refunds, moderation &amp; audit logs</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/profile.png" alt="Developer profile page with bio, photos, and events" width="430" />
+      <br /><sub><b>Developer Profile</b> — Bio, photos, hosted events &amp; follower network</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/hangfire.png" alt="Hangfire recurring background jobs dashboard" width="430" />
+      <br /><sub><b>Hangfire Dashboard</b> — Recurring reminders, order expiration &amp; idempotency cleanup</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/seq.png" alt="Seq structured logging and OpenTelemetry correlated spans" width="430" />
+      <br /><sub><b>Seq (Logs &amp; Traces)</b> — Structured Serilog events &amp; OpenTelemetry spans</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/jaeger.png" alt="Jaeger distributed tracing UI" width="430" />
+      <br /><sub><b>Jaeger (Distributed Tracing)</b> — End-to-end request traces across API, Postgres &amp; Redis</sub>
+    </td>
+  </tr>
+</table>
 
-### Interactive Documentation URLs
+<p align="center">
+  <img src="docs/assets/screenshots/mobile.png" alt="DevMeet Egypt responsive mobile view" width="280" />
+  <br /><sub><b>Mobile Layout (390×844)</b> — Zero horizontal overflow &amp; drawer navigation</sub>
+</p>
 
-| Documentation | Environment | URL |
+---
+
+## Key Features
+
+- **Find relevant meetups fast** — Search by title, city, venue, or tag, filter by Free/Paid tickets, bookmark favorites, and switch between card and Leaflet map views.
+- **Sell tickets without double-charges** — Stripe Checkout integration with `Idempotency-Key` enforcement, verified webhook processing (`checkout.session.completed`, `charge.refunded`), QR `CheckInCode`, and one-click admin refunds.
+- **Engage attendees in real time** — Per-event **SignalR** chat rooms (`/comments`) and single-use-ticket **SSE** notifications (`/api/notifications/stream`) with 25 s heartbeats.
+- **Keep tokens out of browser storage** — **Keycloak 26.1** OIDC runs behind a Next.js BFF that stores AES-256-GCM encrypted `HttpOnly` session cookies (`devmeet_session`) with automatic token refresh.
+- **Manage events effortlessly as an Organizer** — Create, edit, cancel, or re-activate events using Egyptian city/venue autocomplete, capacity limits, and automatic FIFO waitlist promotion.
+- **Govern every action as an Admin** — Assign/revoke `Admin`, `Organizer`, `Moderator`, and `User` roles, moderate events, issue refunds, and inspect persistent `AuditLogs`.
+- **Monitor background jobs &amp; telemetry** — Hangfire PostgreSQL jobs (24 h reminders, stale pending order expiry, idempotency/webhook retention cleanup), Serilog + Seq, OpenTelemetry + Jaeger, Prometheus, and Grafana.
+
+---
+
+## Role-Based Access Control (RBAC)
+
+Roles are managed in **Keycloak 26.1**, synced into `ClaimTypes.Role` on the `.NET 11` API, and enforced across both Next.js BFF routes and backend endpoints:
+
+| Role | Capabilities | Restricted From |
 | :--- | :--- | :--- |
-| **Scalar API Reference** | Backend Direct | **[https://localhost:7223/scalar/v1](https://localhost:7223/scalar/v1)** |
-| **Scalar API Reference** | Frontend Proxy | **[https://localhost:3000/scalar/v1](https://localhost:3000/scalar/v1)** |
-| **Raw OpenAPI v1 Spec** | Backend Direct | **[https://localhost:7223/openapi/v1.json](https://localhost:7223/openapi/v1.json)** |
-| **Auto-Redirects** | Root & Swagger | `https://localhost:7223/` & `/swagger` ➔ `/scalar/v1` |
-
-### API Versioning & OpenAPI v1
-
-- **Spec Version:** OpenAPI 3.1 (`v1`)
-- **Document Title:** `DevMeet Egypt API`
-- **Security Scheme:** `HTTP Bearer` (JWT Authentication)
-- **Interactive Auth:** Click **"Authorize"** in Scalar and paste your JWT token to test protected endpoints (`/api/account`, `POST /api/activities`).
+| **Guest** | Browse landing page, events feed, public profiles, and event details | Creating events, buying tickets, SignalR chat, `/admin` |
+| **User** | RSVP free events, Stripe ticket checkout, SignalR chat, SSE notifications, profile edit, follow/unfollow | Creating/managing events (`/createActivity`), `/admin` |
+| **Organizer** | All `User` permissions + create, edit, cancel, re-activate, and delete **owned** events | Managing other organizers' events, `/admin` |
+| **Moderator** | All `User` permissions + moderation privileges assigned from Admin Center | Full Admin role assignment &amp; Stripe refunds |
+| **Admin** | Full access: RBAC role assignment, Stripe refunds, event moderation, `AuditLogs`, and Hangfire Dashboard | — |
 
 ---
 
-## 💡 Core Engineering Highlights
+## Background Jobs (Hangfire)
 
-| Component | Architecture & Design Patterns |
-| :--- | :--- |
-| **Clean Architecture** | Strict dependency inversion; domain layer contains zero third-party packages or database references. |
-| **CQRS with MediatR** | Segregated query handlers (read-only) and command handlers (state mutations) with cross-cutting pipeline behaviors. |
-| **Domain-Driven Design (DDD)** | Rich domain entities with private setters, business mutation methods (`CancelActivity()`, `ReactivateActivity()`), and automated SEO slug generation. |
-| **Standardized Result Envelope** | Handlers return `Response<T>` wrapping `statusCode`, `succeeded`, `data`, and `errors`, guaranteeing consistent payloads across the wire. |
-| **Pipeline Validation** | Automated pre-handler execution with **FluentValidation** via `ValidationBehavior<TRequest, TResponse>`. |
-| **Vite Dev Server Proxy** | Built-in reverse proxy in `vite.config.ts` forwarding `/api`, `/scalar`, and `/health` requests directly to Kestrel, eliminating SSL self-signed certificate mismatches and CORS issues in local development. |
-| **Server State Management** | **TanStack React Query v5** handling caching, background polling, stale-while-revalidate, and optimistic UI mutations. |
+Hangfire runs inside `DevMeet.API` backed by **PostgreSQL** storage (`hangfire` schema) with 3 queues (`critical`, `default`, `maintenance`) and automatic retries. Recurring jobs are registered at startup in `RecurringJobSetup.RegisterAll`:
 
----
-
-## 🔒 Security & Rate Limiting
-
-The API implements a multi-tier **Defense-in-Depth** security strategy ([`src/API/Extensions/SecurityExtensions.cs`](file:///c:/Users/ahmed/OneDrive/Desktop/FullStackDotNEtREACT/src/API/Extensions/SecurityExtensions.cs)):
-
-1. **HTTP Strict Transport Security (HSTS):** Preload-ready HSTS (`max-age=31536000; includeSubDomains; preload`).
-2. **Permanent HTTPS Redirection:** Insecure HTTP requests (port `5096`) are upgraded permanently (HTTP 308) to HTTPS (port `7223`).
-3. **Multi-Tier Rate Limiting (`Microsoft.AspNetCore.RateLimiting`):**
-   - **Global Limiter:** Sliding Window of **100 req/min per IP** (6 segments of 10s) to prevent burst attacks.
-   - **Authentication Limiter:** Fixed Window of **10 req/min** on `/api/account/login` and `/api/account/register` to neutralize brute-force attacks.
-   - **RFC 7807 & 6585:** Exceeded limits return `429 Too Many Requests` with a `Retry-After` header.
-4. **OWASP Hardening Headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-XSS-Protection: 1; mode=block`.
-
----
-
-## 📡 API Endpoints Reference
-
-### 1. Authentication & Account (`/api/account`)
-> 🛡️ *Protected by Fixed Window Rate Limiter (Max 10 req/min)*
-
-| Method | Endpoint | Description | Security |
+| Job ID | Schedule (Cron) | Queue | Purpose |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/account/login` | Authenticate with email & password, returns JWT token | Public |
-| `POST` | `/api/account/register` | Register a new user account | Public |
-| `GET` | `/api/account` | Retrieve current authenticated user profile | `Bearer {token}` |
-| `POST` | `/api/account/refresh-token` | Exchange refresh token for fresh access token | Public |
-| `POST` | `/api/account/logout` | Revoke active refresh token | `Bearer {token}` |
-
-### 2. Activities & Meetups (`/api/activities`)
-> 🛡️ *Protected by Sliding Window Limiter (Max 100 req/min per IP)*
-
-| Method | Endpoint | Description | Security |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/activities` | List all activities (with optional category & status filtering) | Public |
-| `GET` | `/api/activities/{id}` | Retrieve single activity details by ID or slug | Public |
-| `POST` | `/api/activities` | Create a new tech event | `Bearer {token}` |
-| `PUT` | `/api/activities/{id}` | Update existing event details | `Bearer {token}` |
-| `DELETE`| `/api/activities/{id}` | Delete an event | `Bearer {token}` |
-
-### 3. Home & Metrics (`/api/home`)
-
-| Method | Endpoint | Description | Security |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/home` | Retrieves featured activity, upcoming events, and community stats | Public |
-
-### 4. Health & Diagnostics
-
-| Method | Endpoint | Description | Target |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/health` | ASP.NET Core liveness health check | Orchestrators / Load Balancers |
-| `GET` | `/metrics` | Prometheus metrics scraping endpoint | Prometheus Scraper |
-| `GET` | `/scalar/v1` | Scalar interactive API documentation | Developers / QA |
+| `activities-upcoming-reminders` | `0 * * * *` (hourly) | `default` | Sends idempotent 24-hour reminder notifications (`ReminderSentAtUtc == null`) to confirmed attendees |
+| `payments-expire-stale-orders` | `*/15 * * * *` (every 15 min) | `default` | Marks abandoned `Pending` ticket orders older than 30 minutes as `Failed` |
+| `payments-cleanup-records` | `0 */6 * * *` (every 6 hours) | `maintenance` | Purges expired `IdempotencyRecords` (`ExpiresAtUtc < now`) and `ProcessedWebhookEvents` older than 90 days |
+| `notifications-cleanup-old-read` | `0 4 * * *` (04:00 UTC daily) | `maintenance` | Deletes read `Notifications` older than 60 days |
 
 ---
 
-## 🚀 Quick Start Guide
+## Observability Stack
 
-### Prerequisites
-- **.NET SDK 11.0 / 10.0** ([Download](https://dotnet.microsoft.com/download))
-- **Node.js 20.x+ & npm** ([Download](https://nodejs.org/))
-- **PostgreSQL 16+** (Running locally on port `5432` with database `reactivities`)
+Every API request, background job, SQL query, and Redis command is instrumented end-to-end:
+
+| Component | Port | What It Captures |
+| :--- | :--- | :--- |
+| **Seq** | `:5341` | Structured Serilog JSON logs + OpenTelemetry spans with `TraceId` correlation |
+| **Jaeger** | `:16686` | Distributed trace waterfall across `.NET 11`, `PostgreSQL`, `Redis`, and `Stripe` |
+| **Prometheus** | `:19090` | Scrapes `/metrics` and evaluates `observability/alert-rules.yml` |
+| **Grafana** | `:3001` | Pre-provisioned `business-operations` and `dependencies-background` dashboards |
+| **OTel Collector** | `4317-4318` (internal) | Batches OTLP telemetry and fans out traces to both Jaeger and Seq |
 
 ---
 
-### Step 1: Run the Backend API
+## Architecture
+
+> For the full directory map, database schema lifecycle, and background job topology, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+```mermaid
+flowchart LR
+    B[Browser / React 19] -->|HttpOnly Cookie| BFF[Next.js 15 BFF]
+    BFF -->|OIDC| KC[Keycloak 26.1]
+    BFF -->|Bearer JWT| API[.NET 11 Vertical Slice API]
+    API --> PG[(PostgreSQL 17)]
+    API --> RD[(Redis 7)]
+    API --> ST[Stripe API]
+    API --> OBS[Seq / Jaeger / Prometheus]
+```
+
+---
+
+## Local Services &amp; Dev Credentials
+
+> Default local development values from `.env.example` / `docker-compose.yml` — change all credentials before deploying to production.
+
+| Service | URL | Dev Credentials |
+| :--- | :--- | :--- |
+| **Web App (Next.js 15)** | `http://localhost:3000` | Demo accounts below |
+| **API &amp; Scalar Docs** | `http://localhost:8085/scalar/v1` | Health: `/health/live`, `/health/ready` |
+| **Hangfire Dashboard** | `http://localhost:8085/hangfire` | `admin` / `admin` |
+| **Keycloak Admin** | `http://localhost:8082` | `admin` / `admin` |
+| **Grafana** | `http://localhost:3001` | `admin` / `admin` |
+| **Seq (Logs)** | `http://localhost:5341` | Open locally |
+| **Jaeger (Traces)** | `http://localhost:16686` | Open locally |
+| **Prometheus (Metrics)** | `http://localhost:19090` | Open locally |
+
+### Demo Accounts (Development Only)
+
+All seeded accounts use password: **`Pa$$w0rd`**
+
+| Role | Email | Username | Access |
+| :--- | :--- | :--- | :--- |
+| **Admin** | `admin@test.com` | `admin` | Full Admin Center, RBAC, refunds, moderation, Hangfire |
+| **Organizer** | `sara@test.com` | `sara` | Create/edit/cancel owned events (`act-dotnet-cairo`, etc.) |
+| **Organizer** | `omar@test.com` | `omar` | Create/edit/cancel owned events (`act-react-alex`, etc.) |
+| **User** | `bob@test.com` | `bob` | Browse, RSVP free events, Stripe Checkout, live chat, profile |
+
+---
+
+## Testing
 
 ```bash
-# 1. Trust ASP.NET Core developer HTTPS certificate
-dotnet dev-certs https --trust
+# Backend unit & architecture fitness tests (41 tests)
+dotnet test backend/tests/Core.Tests/Core.Tests.csproj --configuration Release
 
-# 2. Run the API (applies EF Core migrations & seeds initial meetups automatically)
-dotnet run --project src/API/API.csproj
+# Frontend type-check and lint
+cd frontend && npx tsc --noEmit && npm run lint
+
+# Full-stack Playwright E2E suite against running app (13 tests: roles-and-flows, full-mutations, complete-coverage)
+cd frontend && npx playwright test --reporter=list
 ```
-- API Base: `https://localhost:7223` (or `http://localhost:5096`)
-- Interactive Scalar Docs: **`https://localhost:7223/scalar/v1`**
+
+> **Note:** `backend/tests/Integration.Tests/Integration.Tests.csproj` uses Testcontainers and requires an active Docker daemon compatible with `Docker.DotNet`.
 
 ---
 
-### Step 2: Run the React Frontend
+## AI Agent Integration
 
-In a separate terminal:
+This repository includes a project-local Playwright CLI skill at [.agents/skills/playwright-cli/SKILL.md](.agents/skills/playwright-cli/SKILL.md) so coding agents can run and extend the RBAC and mutation E2E test suites directly.
+
+To regenerate all README screenshots from a live local instance:
 
 ```bash
-# 1. Navigate to client
-cd src/UI
-
-# 2. Install dependencies
-npm install
-
-# 3. Start Vite dev server with proxy enabled
-npm run dev
-```
-- Frontend Application: **`https://localhost:3000`**
-- All `/api/*` and `/scalar/*` requests are proxied seamlessly to the backend with zero CORS/SSL friction.
-
----
-
-### Step 3: Run Full Containerized Stack (Docker Compose)
-
-To spin up PostgreSQL, Seq, Jaeger, Prometheus, Grafana, API, and the Client simultaneously:
-
-```bash
-docker compose up -d --build
+cd frontend && npm run screenshots
 ```
 
 ---
 
-## 📂 Project Structure
+## Contributing
 
-```text
-DevMeet-Egypt/
-├── src/                                  # 4-Layer Architecture Source Code
-│   ├── Core/                             # Enterprise Domain & Application CQRS
-│   │   ├── Domain/                       # Entities, Value Objects, BaseEntity
-│   │   │   ├── Activities/               # Activity Aggregate Root & Attendees
-│   │   │   ├── Common/                   # BaseEntity, SlugHelper
-│   │   │   ├── User.cs                   # Identity User model
-│   │   │   └── RefreshToken.cs           # Token rotation entity
-│   │   └── Application/                  # Use Cases, CQRS & Orchestration
-│   │       ├── Feature/                  # Feature slices (Activities, Account, Home)
-│   │       ├── Behaviors/                # ValidationBehavior, TracingBehavior
-│   │       ├── Interfaces/               # IAppDbContext, ITokenService, IUserAccessor
-│   │       ├── Bases/                    # Response<T> envelope & Result models
-│   │       └── Mapping/                  # AutoMapper Profiles
-│   │
-│   ├── Infrastructure/                   # Persistence & External Adapters
-│   │   ├── Data/                         # EF Core DbContext, Configurations, Migrations, Seed
-│   │   │   ├── DevMeetDbContext.cs       # Database context implementing IAppDbContext
-│   │   │   ├── Configurations/           # EF Core Entity Type Configurations
-│   │   │   ├── Migrations/               # PostgreSQL Migrations
-│   │   │   └── Seed/                     # Initial Data Seeders
-│   │   └── Security/                     # TokenService & Claims extraction
-│   │
-│   ├── API/                              # ASP.NET Core Web API Host & Gateway
-│   │   ├── Configuration/                # Core, Versioning, Extra configurations
-│   │   ├── Controllers/                  # Thin controllers dispatching to MediatR
-│   │   ├── Extensions/                   # OpenApi, Security, CORS, Observability
-│   │   ├── Middleware/                   # ExceptionMiddleware (RFC 7807)
-│   │   └── Program.cs                    # Composition Root (4-Layer DI)
-│   │
-│   └── UI/                               # React 19 Frontend SPA (Vite + TypeScript)
-│       ├── src/                          # Activities, Account, Home feature modules
-│       ├── public/                       # Static assets & runtime config
-│       └── vite.config.ts                # Vite config + Proxy to backend
-│
-└── test/                                 # Automated Tests
-    └── Core.Tests/                       # xUnit Unit & Integration Tests
-```
+Issues and pull requests are welcome. Please keep backend changes inside their vertical feature slice (`backend/src/DevMeet.API/Features/<Area>/`) and run `Core.Tests`, `npm run lint`, and the Playwright E2E suite before submitting.
 
 ---
 
-## 🔭 Observability & Monitoring
+## Star History
 
-When running with the telemetry stack:
-- **Jaeger Distributed Tracing:** `http://localhost:16686` (Inspect end-to-end trace spans for HTTP, EF Core, and MediatR)
-- **Seq Structured Logging:** `http://localhost:8081` (Real-time structured event logs)
-- **Prometheus Metrics:** `http://localhost:9090` (Scrapes `/metrics` every 15s)
-- **Grafana Dashboards:** `http://localhost:3001` (`admin` / `admin`)
-
----
-
-## 🚀 CI/CD Pipelines
-
-The project includes production-ready automated CI/CD workflows using **GitHub Actions**:
-
-### 1. Continuous Integration (`ci.yml`)
-Triggers on pull requests and pushes to `main`:
-- **Backend Job (.NET 11)**:
-  - Configures .NET 11 Preview SDK
-  - Restores NuGet dependencies with caching
-  - Builds the solution (`dotnet build -c Release`)
-  - Runs unit & integration tests (`xUnit`) and collects code coverage
-  - Uploads test coverage artifacts
-- **Frontend Job (React 19 + TypeScript)**:
-  - Sets up Node.js 22 with npm cache
-  - Enforces code quality with `oxlint`
-  - Compiles TypeScript and builds Vite production bundles (`tsc -b && vite build`)
-  - Uploads frontend dist artifacts
-- **Docker Verification**:
-  - Validates `docker-compose.yml` configuration
-  - Builds Docker images for both API and UI to prevent container drift
-
-### 2. Continuous Delivery & Container Registry (`cd.yml`)
-Triggers on pushes to `main` and release tags (`v*.*.*`):
-- Authenticates securely to **GitHub Container Registry (GHCR)** via `GITHUB_TOKEN`
-- Builds and tags multi-stage Docker images for both `api` and `ui`
-- Pushes images to:
-  - `ghcr.io/ahmed-basal/event-hub/api:latest`
-  - `ghcr.io/ahmed-basal/event-hub/ui:latest`
-- Utilizes GitHub Actions Layer Cache (`cache-from: type=gha`, `cache-to: type=gha,mode=max`) for lightning-fast builds
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License**. Free for educational, community, and commercial use.
+[![Star History Chart](https://api.star-history.com/svg?repos=ahmed-Basal/Event-Hub&type=Date)](https://star-history.com/#ahmed-Basal/Event-Hub&Date)

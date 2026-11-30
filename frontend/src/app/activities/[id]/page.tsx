@@ -7,17 +7,10 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params;
-  const res = await serverFetch<Activity>(`/activities/${id}`);
-  if (!res?.data) {
-    return { title: 'Activity Details' };
-  }
-  return {
-    title: res.data.title,
-    description: res.data.description,
-  };
-}
+export const metadata: Metadata = {
+  title: 'Activity Details',
+  description: 'View meetup details, attendees, location map, and live SignalR chat on DevMeet.',
+};
 
 export default async function ActivityDetailsPage({ params }: PageProps) {
   const { id } = await params;

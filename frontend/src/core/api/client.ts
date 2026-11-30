@@ -11,6 +11,13 @@ export const HUB_URL =
 
 export const USER_STORAGE_KEY = 'devmeet_user';
 
+interface ApiErrorPayload {
+  message?: string;
+  detail?: string;
+  title?: string;
+  errors?: string[] | Record<string, string[]>;
+}
+
 export function getStoredUser(): User | null {
   if (typeof window === 'undefined') return null;
   return useAppStore.getState().user;
@@ -26,17 +33,9 @@ export const agent = axios.create({
   withCredentials: true,
 });
 
-agent.interceptors.request.use((reqConfig) => {
-  const user = getStoredUser();
-  if (user?.token) {
-    reqConfig.headers.Authorization = `Bearer ${user.token}`;
-  }
-  return reqConfig;
-});
-
 agent.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError<any>) => {
+  async (error: AxiosError<ApiErrorPayload>) => {
     if (!error.response) {
       if (typeof window !== 'undefined') {
         toast.error('Cannot connect to DevMeet API. Make sure the backend is running.');
@@ -45,6 +44,7 @@ agent.interceptors.response.use(
     }
 
     const { status, data, config } = error.response;
+    const errorMessage = data?.detail || data?.message || data?.title;
 
     if (status === 400 && data?.errors) {
       const messages: string[] = Array.isArray(data.errors)
@@ -52,18 +52,32 @@ agent.interceptors.response.use(
         : Object.values(data.errors).flat().map(String);
       if (messages.length > 0) {
         toast.error(messages[0]);
+      } else if (errorMessage) {
+        toast.error(errorMessage);
       }
+    } else if (status === 400 && errorMessage) {
+      toast.error(errorMessage);
     } else if (status === 401) {
       const isAuthCheck = config?.url?.endsWith('/account') || config?.url === '/account';
       if (!isAuthCheck) {
-        toast.error(data?.message || 'Please sign in to continue.');
+        toast.error(errorMessage || 'Please sign in to continue.', { toastId: 'api-401' });
       }
     } else if (status === 403) {
-      toast.error(data?.message || 'Forbidden: only the host can perform this action.');
+      toast.error(errorMessage || 'Forbidden: you do not have permission to perform this action.', {
+        toastId: 'api-403',
+      });
     } else if (status === 404 && config?.method !== 'get') {
-      toast.error(data?.message || 'Resource not found.');
+      toast.error(errorMessage || 'Resource not found.', { toastId: 'api-404' });
+    } else if (status === 409) {
+      toast.error(errorMessage || 'This action conflicts with the current resource state.', {
+        toastId: 'api-409',
+      });
+    } else if (status === 429) {
+      toast.error(errorMessage || 'Too many requests. Please slow down and try again.', {
+        toastId: 'api-429',
+      });
     } else if (status >= 500) {
-      toast.error(data?.message || 'Server error occurred.');
+      toast.error(errorMessage || 'Server error occurred.', { toastId: 'api-500' });
     }
 
     return Promise.reject(error);

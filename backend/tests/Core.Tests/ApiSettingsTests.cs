@@ -1,4 +1,4 @@
-using DevMeet.API.Options;
+using DevMeet.API.Shared.Options;
 using Microsoft.Extensions.Configuration;
 
 namespace Core.Tests;

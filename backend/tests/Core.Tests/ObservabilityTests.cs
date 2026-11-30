@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using DevMeet.API.Extensions;
+using DevMeet.API.Shared.Extensions;
 using Serilog.Events;
 using Serilog.Parsing;
 

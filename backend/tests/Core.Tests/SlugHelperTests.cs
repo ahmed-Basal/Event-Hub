@@ -1,4 +1,4 @@
-using DevMeet.Shared.Common;
+using DevMeet.API.Shared;
 
 namespace Core.Tests;
 

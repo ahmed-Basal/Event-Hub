@@ -1,5 +1,5 @@
 import { agent } from '@/core/api/client';
-import type { AdminDashboardDto, AdminUserDto } from '../types';
+import type { AdminDashboardDto, AdminUserDto, AuditLogDto } from '../types';
 
 export const adminApi = {
   getUsers: async () => {
@@ -15,6 +15,12 @@ export const adminApi = {
   },
   getDashboard: async () => {
     const res = await agent.get<{ succeeded: boolean; data: AdminDashboardDto }>('/admin/dashboard');
+    return res.data.data;
+  },
+  getAuditLogs: async (pageNumber = 1, pageSize = 50) => {
+    const res = await agent.get<{ succeeded: boolean; data: AuditLogDto[] }>('/admin/audit-logs', {
+      params: { pageNumber, pageSize },
+    });
     return res.data.data;
   },
   refundOrder: async (orderId: string) => {

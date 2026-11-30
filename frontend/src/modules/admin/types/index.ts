@@ -50,3 +50,16 @@ export interface AdminDashboardDto {
   activities: AdminActivityDto[];
   trackAnalytics: TrackAnalyticDto[];
 }
+
+export interface AuditLogDto {
+  id: string;
+  actorUserId: string;
+  actorUsername?: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  detailsJson?: string | null;
+  ipAddress?: string | null;
+  traceId?: string | null;
+  timestampUtc: string;
+}

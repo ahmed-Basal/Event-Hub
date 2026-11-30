@@ -1,6 +1,17 @@
 import { format } from 'date-fns';
 
 /**
+ * Formats a UTC ISO timestamp deterministically in UTC (safe for SSR hydration).
+ */
+export function formatUtcDateTime(utcIso: string, pattern = 'dd MMM yyyy • h:mm a'): string {
+  const date = new Date(utcIso);
+  if (Number.isNaN(date.getTime())) return 'Date TBA';
+
+  const shifted = new Date(date.getTime() + date.getTimezoneOffset() * 60_000);
+  return `${format(shifted, pattern)} (UTC)`;
+}
+
+/**
  * Formats a UTC ISO timestamp from PostgreSQL into the viewer's local browser timezone.
  */
 export function formatLocalDateTime(utcIso: string, pattern = 'dd MMM yyyy • h:mm a'): string {

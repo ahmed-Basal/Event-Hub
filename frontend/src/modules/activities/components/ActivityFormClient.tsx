@@ -3,10 +3,10 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Box, Button, Paper, Typography } from '@mui/material';
+import { Autocomplete, Box, Button, Paper, TextField, Typography } from '@mui/material';
 import { toast } from 'react-toastify';
 import { activitiesApi } from '@modules/activities';
 import { ACTIVITY_CATEGORIES } from '@modules/activities';
@@ -14,6 +14,52 @@ import { localInputToUtcIso, utcToLocalInputValue } from '@/core/utils/dateUtils
 import { tokens } from '@/theme/tokens';
 import FormTextField from '@/ui/form/FormTextField';
 import FormSelectField from '@/ui/form/FormSelectField';
+
+const EGYPT_CITY_COORDS: Record<string, { lat: number; lng: number }> = {
+  Cairo: { lat: 30.0444, lng: 31.2357 },
+  Alexandria: { lat: 31.2001, lng: 29.9187 },
+  Giza: { lat: 30.0131, lng: 31.2089 },
+  'New Cairo': { lat: 30.0074, lng: 31.4913 },
+  '6th of October': { lat: 29.9285, lng: 30.9188 },
+  'Sheikh Zayed': { lat: 30.0449, lng: 30.9794 },
+  Mansoura: { lat: 31.0409, lng: 31.3785 },
+  Assiut: { lat: 27.1783, lng: 31.1859 },
+  Tanta: { lat: 30.7865, lng: 31.0004 },
+  'Port Said': { lat: 31.2653, lng: 32.3019 },
+  Ismailia: { lat: 30.5965, lng: 32.2715 },
+  Aswan: { lat: 24.0889, lng: 32.8998 },
+  Luxor: { lat: 25.6872, lng: 32.6396 },
+  Hurghada: { lat: 27.2579, lng: 33.8116 },
+  'Sharm El Sheikh': { lat: 27.9158, lng: 34.33 },
+};
+
+const CITY_OPTIONS = Object.keys(EGYPT_CITY_COORDS);
+
+const VENUES_BY_CITY: Record<string, string[]> = {
+  Cairo: [
+    'The Greek Campus, Downtown',
+    'Smart Village Tech Hub',
+    'Zamalek Coworking Space',
+    'Maadi Tech Loft',
+    'Consoleya, Downtown',
+    'District Coworking Space',
+  ],
+  Alexandria: [
+    'Bibliotheca Alexandrina Conference Center',
+    'Creativa Alexandria Hub',
+    'Smouha Tech Hub',
+  ],
+  Giza: ['Creativa Innovation Hub', 'Cairo University Tech Park', 'Dokki Co-working Space'],
+  'New Cairo': ['AUC New Cairo Campus', 'Fifth Settlement Tech Hub', 'Cairo Festival City Hub'],
+};
+
+const DEFAULT_VENUES = [
+  'The Greek Campus, Downtown',
+  'Smart Village Tech Hub',
+  'Creativa Innovation Hub',
+  'Zamalek Coworking Space',
+  'Bibliotheca Alexandrina Conference Center',
+];
 
 const schema = z.object({
   title: z.string().min(3, 'Title is required'),
@@ -44,6 +90,8 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
     control,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -51,7 +99,7 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
       title: '',
       description: '',
       category: 'backend',
-      date: utcToLocalInputValue(new Date(Date.now() + 86400_000).toISOString()),
+      date: '',
       city: 'Cairo',
       venue: '',
       price: 0,
@@ -59,6 +107,12 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
       longitude: 31.2357,
     },
   });
+
+  useEffect(() => {
+    if (!isEdit) {
+      setValue('date', utcToLocalInputValue(new Date(Date.now() + 86400_000).toISOString()));
+    }
+  }, [isEdit, setValue]);
 
   useEffect(() => {
     if (existing) {
@@ -75,6 +129,9 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
       });
     }
   }, [existing, reset]);
+
+  const selectedCity = watch('city');
+  const venueOptions = VENUES_BY_CITY[selectedCity] ?? DEFAULT_VENUES;
 
   const mutation = useMutation({
     mutationFn: (values: FormValues) => {
@@ -94,7 +151,7 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
   });
 
   return (
-    <Paper sx={{ maxWidth: 680, mx: 'auto', p: 4, borderRadius: '18px' }}>
+    <Paper sx={{ maxWidth: 680, mx: 'auto', p: { xs: 2.5, sm: 4 }, borderRadius: '18px' }}>
       <Typography variant="h5" fontWeight={700} color={tokens.primaryLight} mb={3}>
         {isEdit ? 'Edit Activity' : 'Create Activity'}
       </Typography>
@@ -129,10 +186,67 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
 
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
           <Box sx={{ flex: 1, minWidth: 200 }}>
-            <FormTextField name="city" control={control} label="City" />
+            <Controller
+              name="city"
+              control={control}
+              render={({ field, fieldState }) => (
+                <Autocomplete
+                  freeSolo
+                  options={CITY_OPTIONS}
+                  value={field.value || ''}
+                  onChange={(_, newValue) => {
+                    const cityVal = newValue ?? '';
+                    field.onChange(cityVal);
+                    const coords = EGYPT_CITY_COORDS[cityVal];
+                    if (coords) {
+                      setValue('latitude', coords.lat);
+                      setValue('longitude', coords.lng);
+                    }
+                  }}
+                  onInputChange={(_, inputValue) => {
+                    field.onChange(inputValue);
+                    const coords = EGYPT_CITY_COORDS[inputValue];
+                    if (coords) {
+                      setValue('latitude', coords.lat);
+                      setValue('longitude', coords.lng);
+                    }
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      label="City"
+                      fullWidth
+                      error={Boolean(fieldState.error)}
+                      helperText={fieldState.error?.message}
+                    />
+                  )}
+                />
+              )}
+            />
           </Box>
           <Box sx={{ flex: 1, minWidth: 200 }}>
-            <FormTextField name="venue" control={control} label="Venue" />
+            <Controller
+              name="venue"
+              control={control}
+              render={({ field, fieldState }) => (
+                <Autocomplete
+                  freeSolo
+                  options={venueOptions}
+                  value={field.value || ''}
+                  onChange={(_, newValue) => field.onChange(newValue ?? '')}
+                  onInputChange={(_, inputValue) => field.onChange(inputValue)}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      label="Venue"
+                      fullWidth
+                      error={Boolean(fieldState.error)}
+                      helperText={fieldState.error?.message}
+                    />
+                  )}
+                />
+              )}
+            />
           </Box>
         </Box>
 

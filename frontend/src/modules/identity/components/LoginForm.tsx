@@ -10,11 +10,10 @@ import {
   Box,
   Button,
   CircularProgress,
-  Divider,
   Stack,
   Typography,
 } from '@mui/material';
-import { LockOpen as LockOpenIcon, VpnKey as KeyIcon } from '@mui/icons-material';
+import { LockOpen as LockOpenIcon } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import FormTextField from '@/ui/form/FormTextField';
 import FormPasswordField from '@/ui/form/FormPasswordField';
@@ -61,13 +60,10 @@ export default function LoginForm() {
       const user = await login.mutateAsync(values);
       toast.success(`Welcome back, ${user.displayName}!`);
       router.push(returnTo);
-      router.refresh();
     } catch (error) {
       setServerError(extractAuthErrorMessage(error, 'Invalid email/username or password.'));
     }
   };
-
-  const ssoHref = `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
 
   return (
     <AuthCardLayout
@@ -151,23 +147,6 @@ export default function LoginForm() {
             }}
           >
             {isSubmitting ? <CircularProgress size={22} color="inherit" /> : 'Sign In'}
-          </Button>
-
-          <Divider>
-            <Typography variant="caption" color="text.secondary" sx={{ px: 1 }}>
-              OR
-            </Typography>
-          </Divider>
-
-          <Button
-            component="a"
-            href={ssoHref}
-            variant="outlined"
-            size="large"
-            startIcon={<KeyIcon fontSize="small" />}
-            sx={{ py: 1.2 }}
-          >
-            Continue with Keycloak SSO / OTP
           </Button>
         </Stack>
       </Box>

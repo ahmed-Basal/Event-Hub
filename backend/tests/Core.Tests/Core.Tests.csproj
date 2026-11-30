@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Host\DevMeet.API\DevMeet.API.csproj" />
+    <ProjectReference Include="..\..\src\DevMeet.API\DevMeet.API.csproj" />
   </ItemGroup>
 
 </Project>

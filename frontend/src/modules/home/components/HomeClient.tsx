@@ -28,16 +28,16 @@ export default function HomeClient({ activities }: HomeClientProps) {
 
   return (
     <Box sx={{ bgcolor: tokens.bg, color: tokens.textPrimary, display: 'flex', flexDirection: 'column' }}>
-      {/* Hero Section — Your Original DevMeet Egypt Design in Electric Blue + Teal */}
+      {/* Hero Section — Centered & Responsive DevMeet Egypt Design */}
       <Box
         sx={{
           position: 'relative',
           width: '100%',
-          minHeight: { xs: 580, lg: 680 },
+          minHeight: { xs: 'auto', lg: 560 },
           display: 'flex',
           alignItems: 'center',
           overflow: 'hidden',
-          py: { xs: 6, md: 8, lg: 9 },
+          py: { xs: 5, md: 6.5, lg: 7 },
         }}
       >
         {/* Dynamic Background Mesh & Electric Blue + Teal Spotlights */}
@@ -65,19 +65,21 @@ export default function HomeClient({ activities }: HomeClientProps) {
           }}
         />
 
-        <Container maxWidth="xl" sx={{ position: 'relative', zIndex: 1 }}>
+        <Container maxWidth="lg" sx={{ position: 'relative', zIndex: 1 }}>
           <Box
             sx={{
-              display: 'flex',
-              flexDirection: { xs: 'column', lg: 'row' },
+              display: 'grid',
+              gridTemplateColumns: {
+                xs: '1fr',
+                lg: featuredActivity ? 'minmax(0, 1.15fr) minmax(340px, 420px)' : '1fr',
+              },
               alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: { xs: 6, lg: 8 },
+              gap: { xs: 5, lg: 6 },
             }}
           >
             {/* Left Column */}
-            <Box sx={{ flex: { xs: '1 1 100%', lg: '1 1 58%' }, maxWidth: { lg: 680 } }}>
-              <Box sx={{ display: 'inline-flex', alignItems: 'center', mb: 3 }}>
+            <Box sx={{ maxWidth: { lg: 620 } }}>
+              <Box sx={{ display: 'inline-flex', alignItems: 'center', mb: 2.5 }}>
                 <Chip
                   icon={
                     <Box
@@ -98,11 +100,11 @@ export default function HomeClient({ activities }: HomeClientProps) {
                     border: `1px solid ${tokens.primary}44`,
                     color: tokens.primaryLight,
                     fontWeight: 700,
-                    fontSize: { xs: '0.75rem', sm: '0.82rem' },
+                    fontSize: { xs: '0.72rem', sm: '0.78rem' },
                     letterSpacing: '0.06em',
                     borderRadius: '9999px',
-                    py: 0.6,
-                    px: 0.8,
+                    py: 0.5,
+                    px: 0.75,
                     backdropFilter: 'blur(10px)',
                   }}
                 />
@@ -111,12 +113,12 @@ export default function HomeClient({ activities }: HomeClientProps) {
               <Typography
                 variant="h1"
                 sx={{
-                  fontSize: { xs: '2.6rem', sm: '3.7rem', md: '4.3rem', lg: '4.7rem' },
+                  fontSize: { xs: '2.1rem', sm: '2.75rem', md: '3.25rem', lg: '3.5rem' },
                   fontWeight: 900,
-                  lineHeight: 1.08,
-                  letterSpacing: '-0.035em',
+                  lineHeight: 1.12,
+                  letterSpacing: '-0.03em',
                   color: '#ffffff',
-                  mb: 2.5,
+                  mb: 2,
                 }}
               >
                 Where Egypt&apos;s Top Engineers{' '}
@@ -133,26 +135,27 @@ export default function HomeClient({ activities }: HomeClientProps) {
               </Typography>
 
               <Typography
-                variant="h6"
+                variant="body1"
                 sx={{
                   color: tokens.textSecondary,
                   fontWeight: 400,
+                  fontSize: { xs: '0.98rem', md: '1.08rem' },
                   lineHeight: 1.65,
-                  mb: 4,
-                  maxWidth: 580,
+                  mb: 3.5,
+                  maxWidth: 540,
                 }}
               >
                 Discover high-signal tech meetups, workshops, and developer conferences across Cairo, Alexandria, and beyond — with live SignalR discussions and instant SSE notifications.
               </Typography>
 
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 5 }}>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.75, mb: 4 }}>
                 <Button
                   component={Link}
                   href="/activities"
                   variant="contained"
-                  size="large"
+                  size="medium"
                   endIcon={<ArrowForwardIcon />}
-                  sx={{ px: 3.5, py: 1.4, borderRadius: '9999px', fontSize: '0.95rem' }}
+                  sx={{ px: 3, py: 1.15, borderRadius: '9999px', fontSize: '0.92rem' }}
                 >
                   Explore Meetups
                 </Button>
@@ -160,16 +163,16 @@ export default function HomeClient({ activities }: HomeClientProps) {
                   component={Link}
                   href="/createActivity"
                   variant="outlined"
-                  size="large"
+                  size="medium"
                   startIcon={<AddIcon />}
-                  sx={{ px: 3.2, py: 1.4, borderRadius: '9999px', fontSize: '0.95rem' }}
+                  sx={{ px: 2.8, py: 1.15, borderRadius: '9999px', fontSize: '0.92rem' }}
                 >
                   Host an Event
                 </Button>
               </Box>
 
               {/* Stats Strip */}
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 3, sm: 5 } }}>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 2.5, sm: 4 } }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
                   <GroupsIcon sx={{ color: tokens.primaryLight }} />
                   <Box>
@@ -196,7 +199,7 @@ export default function HomeClient({ activities }: HomeClientProps) {
 
             {/* Right Column: Featured Event Spotlight Ticket */}
             {featuredActivity && (
-              <Box sx={{ flex: { xs: '1 1 100%', lg: '0 0 auto' }, width: { xs: '100%', lg: 'auto' }, display: 'flex', justifyContent: 'center' }}>
+              <Box sx={{ width: '100%', display: 'flex', justifyContent: { xs: 'center', lg: 'flex-end' } }}>
                 <FeaturedEventCard activity={featuredActivity} />
               </Box>
             )}
@@ -206,14 +209,14 @@ export default function HomeClient({ activities }: HomeClientProps) {
 
       {/* Upcoming Events Section */}
       {upcomingActivities.length > 0 && (
-        <Box sx={{ py: { xs: 6, md: 8 }, borderTop: `1px solid ${tokens.border}` }}>
-          <Container maxWidth="xl">
+        <Box sx={{ py: { xs: 5, md: 7 }, borderTop: `1px solid ${tokens.border}` }}>
+          <Container maxWidth="lg">
             <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', mb: 4, flexWrap: 'wrap', gap: 2 }}>
               <Box>
                 <Typography variant="overline" sx={{ color: tokens.accent, fontWeight: 800, letterSpacing: '0.12em' }}>
                   🔥 TRENDING BY HOT ALGORITHM
                 </Typography>
-                <Typography variant="h4" fontWeight={800}>
+                <Typography variant="h4" fontWeight={800} sx={{ fontSize: { xs: '1.5rem', md: '1.9rem' } }}>
                   Hottest Meetups on DevMeet Egypt
                 </Typography>
               </Box>

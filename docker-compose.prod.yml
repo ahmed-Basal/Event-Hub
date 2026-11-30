@@ -2,13 +2,17 @@
 # Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 #
 # Key differences from local dev:
-# - Dedicated one-shot `migrate` service runs EF Core migrations once before API replicas start
-# - API sets ApplyMigrationsOnStartup=false and ASPNETCORE_ENVIRONMENT=Production
+# - Dedicated one-shot `migrate` service runs EF Core migrations once (`--migrate-only`) before API starts
+# - API sets ApplyMigrationsOnStartup=false, Seeding__Enabled=false, DisableHttpsRedirection=true, ASPNETCORE_ENVIRONMENT=Production
 # - Keycloak runs `start` (not `start-dev`)
 # - Internal infra ports (postgres, seq, jaeger, prometheus) are not published to host
 
 services:
   postgres:
+    ports: []
+    restart: unless-stopped
+
+  redis:
     ports: []
     restart: unless-stopped
 
@@ -32,6 +36,8 @@ services:
 
   keycloak:
     command: start --import-realm --http-enabled=true --proxy-headers=xforwarded
+    environment:
+      KC_HOSTNAME_STRICT: "false"
     restart: unless-stopped
 
   migrate:
@@ -53,8 +59,13 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ApplyMigrationsOnStartup: "false"
+      Seeding__Enabled: "false"
+      DisableHttpsRedirection: "true"
+      ForwardedHeaders__TrustAllProxies: "true"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully

@@ -7,14 +7,10 @@ interface PageProps {
   params: Promise<{ username: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { username } = await params;
-  const res = await serverFetch<UserProfile>(`/profiles/${username}`);
-  return {
-    title: res?.data?.displayName || username,
-    description: res?.data?.bio || `${username}'s DevMeet profile`,
-  };
-}
+export const metadata: Metadata = {
+  title: 'Developer Profile',
+  description: 'View developer profile, bio, photos, meetups, and network on DevMeet.',
+};
 
 export default async function ProfilePage({ params }: PageProps) {
   const { username } = await params;

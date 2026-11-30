@@ -1,0 +1,77 @@
+using System.Net;
+using DevMeet.API.Features.Activities;
+using DevMeet.API.Features.Audit;
+using DevMeet.API.Features.Notifications;
+using DevMeet.API.Shared;
+using FastEndpoints;
+using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.EntityFrameworkCore;
+
+namespace DevMeet.API.Features.Payments.Commands;
+
+public sealed class RefundOrderRequest
+{
+    public string OrderId { get; init; } = string.Empty;
+}
+
+public sealed class RefundOrderEndpoint(
+    AppDbContext db,
+    IPaymentService paymentService,
+    INotificationService notifications,
+    IWaitlistPromotionNotifier waitlistNotifier,
+    IAuditLogger auditLogger,
+    IOutputCacheStore outputCache)
+    : Endpoint<RefundOrderRequest, ApiResponse<string>>
+{
+    public override void Configure()
+    {
+        Post("/api/admin/orders/{orderId}/refund");
+        Roles(AppRoles.Admin);
+    }
+
+    public override async Task HandleAsync(RefundOrderRequest req, CancellationToken ct)
+    {
+        var order = await db.TicketOrders.FirstOrDefaultAsync(o => o.Id == req.OrderId, ct);
+        if (order is null)
+        {
+            await Send.ResponseAsync(ApiResponse<string>.Fail(HttpStatusCode.NotFound, "Order not found."), 404, ct);
+            return;
+        }
+
+        var (allowed, reason) = order.ValidateRefund();
+        if (!allowed)
+        {
+            await Send.ResponseAsync(ApiResponse<string>.Fail(HttpStatusCode.BadRequest, reason!), 400, ct);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
+        {
+            var refunded = await paymentService.RefundPaymentAsync(order.StripePaymentIntentId, ct);
+            if (!refunded)
+            {
+                await Send.ResponseAsync(
+                    ApiResponse<string>.Fail(HttpStatusCode.BadGateway, "Stripe refund failed. Order was not marked refunded."),
+                    502,
+                    ct);
+                return;
+            }
+        }
+
+        order.MarkRefunded();
+        var (activity, promotedUserId) = await TicketFulfillment.ApplyRefundedOrderToActivityAsync(db, order, ct);
+        await db.SaveChangesAsync(ct);
+
+        await TicketFulfillment.SendRefundedOrderSideEffectsAsync(
+            order, activity, promotedUserId, notifications, waitlistNotifier, ct);
+        await auditLogger.LogAsync(
+            "OrderRefunded",
+            "TicketOrder",
+            order.Id,
+            new { order.ActivityId, order.UserId, order.Amount, order.Currency },
+            ct);
+
+        await outputCache.EvictByTagAsync("activities", ct);
+        await Send.OkAsync(ApiResponse<string>.Ok("Order refunded."), ct);
+    }
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
@@ -32,12 +32,12 @@ import {
   Info as InfoIcon,
   Place as PlaceIcon,
 } from '@mui/icons-material';
-import { format } from 'date-fns';
 import { toast } from 'react-toastify';
 import { activitiesApi } from '@modules/activities';
 import { paymentsApi } from '@modules/payments';
 import { useAccount } from '@modules/identity';
 import { getCategoryImage, type Activity } from '@modules/activities';
+import { formatLocalDateTime, formatUtcDateTime } from '@/core/utils/dateUtils';
 import { tokens } from '@/theme/tokens';
 import { ActivityDetailsChat } from '@modules/comments';
 
@@ -57,7 +57,12 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
   const { currentUser, isLoggedIn } = useAccount();
   const [mapOpen, setMapOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const checkoutKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const { data: activity, isLoading } = useQuery({
     queryKey: ['activities', activityId],
@@ -154,7 +159,7 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                     {activity.title}
                   </Typography>
                   <Typography variant="subtitle1" color="text.secondary">
-                    {format(new Date(activity.date), 'dd MMM yyyy h:mm a')}
+                    {mounted ? formatLocalDateTime(activity.date) : formatUtcDateTime(activity.date)}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     Hosted by{' '}
@@ -238,6 +243,15 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                     )}
                   </Box>
                 )}
+                {!isLoggedIn && !activity.isCancelled && (
+                  <Box sx={{ display: 'flex', gap: 1.5 }}>
+                    <Button component={Link} href="/login" variant="contained" color="primary">
+                      {activity.price && activity.price > 0
+                        ? `Sign in to Buy Ticket ($${activity.price})`
+                        : 'Sign in to Join Free Event'}
+                    </Button>
+                  </Box>
+                )}
               </Box>
             </Box>
           </Card>
@@ -252,7 +266,7 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2.5 }}>
               <CalendarTodayIcon sx={{ color: tokens.teal }} />
               <Typography variant="body1">
-                {format(new Date(activity.date), 'dd MMM yyyy h:mm a')}
+                {mounted ? formatLocalDateTime(activity.date) : formatUtcDateTime(activity.date)}
               </Typography>
             </Box>
             <Divider />

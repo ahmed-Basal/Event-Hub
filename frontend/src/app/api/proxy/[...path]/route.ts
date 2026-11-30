@@ -40,9 +40,13 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
   const headers = new Headers();
   const contentType = request.headers.get('content-type');
   const accept = request.headers.get('accept');
+  const idempotencyKey = request.headers.get('idempotency-key');
+  const acceptLanguage = request.headers.get('accept-language');
 
   if (contentType) headers.set('content-type', contentType);
   if (accept) headers.set('accept', accept);
+  if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
+  if (acceptLanguage) headers.set('accept-language', acceptLanguage);
   if (activeSession?.accessToken) {
     headers.set('authorization', `Bearer ${activeSession.accessToken}`);
   }

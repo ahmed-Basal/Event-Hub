@@ -26,7 +26,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {children}
         </Box>
       ) : (
-        <Container maxWidth="xl" component="main" sx={{ flex: 1, mt: 3.5, pb: 8 }}>
+        <Container
+          maxWidth="lg"
+          component="main"
+          sx={{ flex: 1, pt: { xs: 2.5, md: 3.5 }, pb: { xs: 6, md: 8 } }}
+        >
           {children}
         </Container>
       )}

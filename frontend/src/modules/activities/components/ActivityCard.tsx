@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -17,7 +18,7 @@ import {
   LocationOn as LocationOnIcon,
 } from '@mui/icons-material';
 import { getCategoryImage, type Activity } from '@modules/activities';
-import { formatLocalDateTime } from '@/core/utils/dateUtils';
+import { formatLocalDateTime, formatUtcDateTime } from '@/core/utils/dateUtils';
 import { useBookmarks } from '@modules/activities';
 import { tokens } from '@/theme/tokens';
 import { AvatarPopover } from '@modules/profiles';
@@ -29,7 +30,13 @@ interface ActivityCardProps {
 
 export default function ActivityCard({ activity, currentUsername }: ActivityCardProps) {
   const { isBookmarked, toggleBookmark } = useBookmarks();
-  const bookmarked = isBookmarked(activity.id);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const bookmarked = mounted ? isBookmarked(activity.id) : false;
 
   const isHost = Boolean(currentUsername && activity.hostUsername === currentUsername);
   const isGoing = Boolean(
@@ -169,7 +176,7 @@ export default function ActivityCard({ activity, currentUsername }: ActivityCard
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <CalendarTodayIcon sx={{ fontSize: 14, color: tokens.primary }} />
             <Typography sx={{ fontSize: '0.82rem', color: tokens.textSecondary, fontWeight: 500 }}>
-              {formatLocalDateTime(activity.date)}
+              {mounted ? formatLocalDateTime(activity.date) : formatUtcDateTime(activity.date)}
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>

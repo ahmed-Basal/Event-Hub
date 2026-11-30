@@ -1,20 +1,18 @@
-using Notifications.Contracts;
-using Notifications.Module.Domain;
-using Notifications.Module.Infrastructure;
+using DevMeet.API.Features.Notifications;
 
 namespace Core.Tests;
 
 public class SseNotificationBrokerTests
 {
     [Fact]
-    public void Ticket_ShouldBeSingleUse_AndReturnUserIdOnce()
+    public async Task Ticket_ShouldBeSingleUse_AndReturnUserIdOnce()
     {
         var broker = new SseNotificationBroker();
-        var ticket = broker.CreateTicket("user-123");
+        var ticket = await broker.CreateTicketAsync("user-123");
 
         Assert.False(string.IsNullOrWhiteSpace(ticket));
-        Assert.Equal("user-123", broker.RedeemTicket(ticket));
-        Assert.Null(broker.RedeemTicket(ticket));
+        Assert.Equal("user-123", await broker.RedeemTicketAsync(ticket));
+        Assert.Null(await broker.RedeemTicketAsync(ticket));
     }
 
     [Fact]

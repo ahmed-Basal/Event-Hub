@@ -16,9 +16,8 @@ export async function serverFetch<T>(path: string): Promise<ApiResponse<T> | nul
   try {
     const cookieStore = await cookies();
     const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const legacyJwt = cookieStore.get('jwtToken')?.value;
 
-    let accessToken: string | undefined = legacyJwt;
+    let accessToken: string | undefined;
 
     if (sessionCookie) {
       const parsed = decryptPayload<BffSessionData>(sessionCookie);
@@ -35,9 +34,6 @@ export async function serverFetch<T>(path: string): Promise<ApiResponse<T> | nul
     };
     if (accessToken) {
       headers.Authorization = `Bearer ${accessToken}`;
-      if (legacyJwt && accessToken === legacyJwt) {
-        headers.Cookie = `jwtToken=${legacyJwt}`;
-      }
     }
 
     const res = await fetch(`${getInternalApiUrl()}${path}`, {

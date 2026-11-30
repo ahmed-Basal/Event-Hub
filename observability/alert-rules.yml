@@ -34,24 +34,6 @@ groups:
           summary: "High API p95 latency (> 1.5s)"
           description: "95th percentile HTTP request duration exceeded 1.5 seconds for 5 minutes."
 
-      - alert: OutboxBacklogGrowing
-        expr: devmeet_outbox_pending_messages > 50
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Outbox backlog exceeds 50 pending messages"
-          description: "OutboxProcessor is falling behind; {{ $value }} messages are pending."
-
-      - alert: OutboxDeadLetterFailures
-        expr: increase(devmeet_outbox_processed_total{outcome="failed"}[15m]) > 0
-        for: 1m
-        labels:
-          severity: critical
-        annotations:
-          summary: "Outbox message moved to dead-letter Failed state"
-          description: "One or more Outbox messages exhausted retries in the last 15 minutes."
-
       - alert: RepeatedPaymentFailures
         expr: increase(devmeet_payments_total{outcome="failed"}[15m]) >= 5
         for: 1m

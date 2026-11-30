@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { accountApi } from '../api/accountApi';
 import { useAppStore } from '@/core/store/useAppStore';
@@ -10,7 +9,6 @@ import type { LoginFormValues, RegisterFormValues } from '../schemas/authSchemas
 export const ACCOUNT_QUERY_KEY = ['account', 'current'] as const;
 
 export function useAccount() {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const storedUser = useAppStore((s) => s.user);
   const setUser = useAppStore((s) => s.setUser);
@@ -21,13 +19,8 @@ export function useAccount() {
     queryFn: async () => {
       try {
         const user = await accountApi.current();
-        const prev = useAppStore.getState().user;
-        const merged: User = {
-          ...user,
-          token: user.token ?? prev?.token,
-        };
-        setUser(merged);
-        return merged;
+        setUser(user);
+        return user;
       } catch {
         clearUser();
         return null;
@@ -43,7 +36,6 @@ export function useAccount() {
   const applyAuthenticatedUser = (user: User) => {
     setUser(user);
     queryClient.setQueryData(ACCOUNT_QUERY_KEY, user);
-    queryClient.invalidateQueries({ queryKey: ACCOUNT_QUERY_KEY });
   };
 
   const loginMutation = useMutation({
@@ -65,8 +57,7 @@ export function useAccount() {
       clearUser();
       queryClient.setQueryData(ACCOUNT_QUERY_KEY, null);
       queryClient.removeQueries({ queryKey: ['notifications'] });
-      router.push('/login');
-      router.refresh();
+      window.location.assign('/login');
     },
   });
 

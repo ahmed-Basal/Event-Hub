@@ -36,6 +36,8 @@
 .vite/
 *.tsbuildinfo
 .eslintcache
+playwright-report/
+test-results/
 
 # Environment variables & Secrets
 .env

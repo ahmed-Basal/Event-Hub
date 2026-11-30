@@ -10,6 +10,7 @@ import {
   Button,
   Container,
   Divider,
+  IconButton,
   LinearProgress,
   ListItemIcon,
   Menu,
@@ -24,6 +25,7 @@ import {
   Person as PersonIcon,
   Logout as LogoutIcon,
   AdminPanelSettings as AdminIcon,
+  Menu as MenuIcon,
 } from '@mui/icons-material';
 import { tokens } from '@/theme/tokens';
 import { useAccount } from '@modules/identity';
@@ -33,6 +35,7 @@ export default function NavBar() {
   const pathname = usePathname();
   const { currentUser, isLoggedIn, logout } = useAccount();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const [mobileNavEl, setMobileNavEl] = useState<HTMLElement | null>(null);
   const isFetching = useIsFetching();
   const roles = currentUser?.roles ?? [];
   const canHost = roles.includes('Admin') || roles.includes('Organizer');
@@ -60,10 +63,70 @@ export default function NavBar() {
         backgroundImage: `linear-gradient(135deg, ${tokens.bg}ee 0%, ${tokens.surface}ee 65%, ${tokens.primary}26 100%)`,
       }}
     >
-      <Container maxWidth="xl">
-        <Toolbar disableGutters sx={{ display: 'flex', justifyContent: 'space-between', minHeight: 68 }}>
-          {/* Left: Brand + Neil-style Primary Nav Links */}
+      <Container maxWidth="lg">
+        <Toolbar disableGutters sx={{ display: 'flex', justifyContent: 'space-between', minHeight: { xs: 60, md: 64 } }}>
+          {/* Left: Brand + Responsive Nav Links */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, md: 2.5 } }}>
+            <IconButton
+              aria-label="Open navigation menu"
+              onClick={(e) => setMobileNavEl(e.currentTarget)}
+              sx={{
+                display: { xs: 'inline-flex', md: 'none' },
+                color: tokens.textPrimary,
+                border: `1px solid ${tokens.border}`,
+                borderRadius: '10px',
+                p: 0.75,
+              }}
+            >
+              <MenuIcon fontSize="small" />
+            </IconButton>
+
+            <Menu
+              anchorEl={mobileNavEl}
+              open={Boolean(mobileNavEl)}
+              onClose={() => setMobileNavEl(null)}
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+              transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+              slotProps={{ paper: { sx: { minWidth: 200 } } }}
+            >
+              <MenuItem
+                component={Link}
+                href="/activities"
+                selected={pathname === '/activities'}
+                onClick={() => setMobileNavEl(null)}
+              >
+                Activities
+              </MenuItem>
+              {isLoggedIn && canHost && (
+                <MenuItem
+                  component={Link}
+                  href="/createActivity"
+                  selected={pathname === '/createActivity'}
+                  onClick={() => setMobileNavEl(null)}
+                >
+                  Create Activity
+                </MenuItem>
+              )}
+              {isAdmin && (
+                <MenuItem
+                  component={Link}
+                  href="/admin"
+                  selected={pathname === '/admin'}
+                  onClick={() => setMobileNavEl(null)}
+                >
+                  Admin
+                </MenuItem>
+              )}
+              <MenuItem
+                component={Link}
+                href="/errors"
+                selected={pathname === '/errors'}
+                onClick={() => setMobileNavEl(null)}
+              >
+                Errors
+              </MenuItem>
+            </Menu>
+
             <Box
               component={Link}
               href="/"
@@ -94,7 +157,7 @@ export default function NavBar() {
               </Typography>
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 0.5 }}>
               <Button component={Link} href="/activities" sx={navLinkSx(pathname === '/activities')}>
                 Activities
               </Button>

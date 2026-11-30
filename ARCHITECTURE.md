@@ -1,61 +1,72 @@
 # DevMeet Egypt (Event-Hub) — Architecture Blueprint
 
-> **Architecture Style:** Project-Isolated Modular Monolith + Vertical Slice Architecture (CQRS Folders)  
-> **Backend:** .NET 11 / ASP.NET Core / FastEndpoints / EF Core / PostgreSQL 17 / Hangfire / OutputCache  
-> **Frontend:** Next.js 15 (App Router) / React 19 / TypeScript / MUI / TanStack Query (Standalone Workspace)  
-> **Identity:** Keycloak 26.1 (OIDC Authorization Code + PKCE via Next.js BFF + TOTP/OTP)
+> **Architecture Style:** Zero-Layer Feature-First Vertical Slice Architecture (`Features/<Area>/Commands|Queries`)  
+> **Backend:** .NET 11 / ASP.NET Core / FastEndpoints / EF Core (Migrations) / PostgreSQL 17 / Redis 7 / Hangfire / OutputCache / SignalR / SSE  
+> **Frontend:** Next.js 15 (App Router) / React 19 / TypeScript (`openapi-typescript`) / MUI v7 / TanStack Query (BFF Pattern)  
+> **Identity:** Keycloak 26.1 (OIDC via Next.js BFF React Forms + HttpOnly Encrypted Session Cookie)
 
 ---
 
 ## 1. Repository & Project Topology
 
 ```text
-├── frontend/                              # Standalone Next.js 15 App (zero backend imports)
+├── frontend/                                # Next.js 15 App Router + BFF
 │   ├── Dockerfile
 │   └── src/
-│       ├── app/                           # App Router + BFF /api/auth/* routes
-│       ├── core/                          # API client, BFF session, Zustand store
-│       ├── layout/                        # NavBar, Footer, Providers
-│       └── modules/                       # Feature slices (activities, admin, comments, followers, home, identity, notifications, payments, profiles)
-└── backend/                               # Standalone .NET 11 Modular Monolith
-    ├── DevMeet.slnx
+│       ├── app/                             # Pages + /api/auth/* (Keycloak BFF) + /api/proxy/*
+│       ├── core/                            # Typed Axios client, generated schema.d.ts, BFF session, SSR serverFetch
+│       ├── layout/                          # AppShell, NavBar, Footer
+│       ├── middleware.ts                    # Route guard (/createActivity, /manage, /admin)
+│       └── modules/                         # Feature folders
+└── backend/                                 # Single-Project .NET 11 Feature-First VSA
+    ├── DevMeet.slnx                         # DevMeet.API + Core.Tests + Integration.Tests
     ├── Dockerfile
     ├── src/
-    │   ├── Shared/DevMeet.Shared/         # AppRoles, ApiResponse<T>, SeedConstants, DomainEvents, IBackgroundJobScheduler, IRecurringJobRegistrar, IModuleSeeder
-    │   ├── Modules/
-    │   │   ├── Identity/
-    │   │   │   ├── Identity.Contracts/    # UserSummary, ICurrentUser, IIdentityDirectory, IEmailDispatcher
-    │   │   │   └── Identity.Module/       # Keycloak-only JWT (+ SignalR token), Rich AppUser + JIT sync, SendEmailJob, IdentitySeeder
-    │   │   ├── Activities/
-    │   │   │   ├── Activities.Contracts/  # ActivitySummary, UserActivityItem, IActivitiesDirectory (+ GetByIdsAsync)
-    │   │   │   └── Activities.Module/     # Capacity & Waitlist + auto-promotion, OutputCache ("PublicEvents"), SendUpcomingActivityRemindersJob, ActivitiesSeeder
-    │   │   ├── Payments/
-    │   │   │   ├── Payments.Contracts/    # PaymentStatusNames, OrderSummaryDto, IPaymentsDirectory
-    │   │   │   └── Payments.Module/       # Stripe Checkout + Webhooks + Ticket QR CheckInCode + CheckIn endpoint, ExpireStalePendingOrdersJob, CleanupPaymentRecordsJob
-    │   │   ├── Profiles/
-    │   │   │   ├── Profiles.Contracts/    # FollowStats, IProfilesDirectory
-    │   │   │   └── Profiles.Module/       # Profiles, Followings, Cloudinary Photos, ProfilesSeeder
-    │   │   ├── Notifications/
-    │   │   │   ├── Notifications.Contracts/ # NotificationType, INotificationPublisher
-    │   │   │   └── Notifications.Module/  # DB persistence + SSE Broker (30s tickets + 25s ping heartbeat), CleanupOldNotificationsJob
-    │   │   ├── Comments/
-    │   │   │   └── Comments.Module/       # SignalR CommentHub + CommentCreatedEventHandler + CommentsSeeder
-    │   │   └── Diagnostics/
-    │   │       └── Diagnostics.Module/    # Development-only diagnostics endpoints
-    │   └── Host/DevMeet.API/              # Composition Root, Hangfire, OutputCache, Security, Observability, Module Seed Runner
+    │   └── DevMeet.API/
+    │       ├── Program.cs                   # Minimal composition root + --migrate-only & --export-openapi CLI modes
+    │       ├── AppDbContext.cs              # Minimal DbContext (DbSets + ApplyConfigurationsFromAssembly)
+    │       ├── AppDbContextFactory.cs       # Design-time EF Core migration factory
+    │       ├── DbSeeder.cs                  # Idempotent demo seeder (Dev/Docker only)
+    │       ├── openapi.v1.json              # Exported OpenAPI 3.x contract for frontend codegen
+    │       ├── Migrations/                  # Official EF Core PostgreSQL migrations
+    │       ├── Shared/                      # IFeatureInstaller, ExceptionMiddleware, RedisExtensions, Security, Observability, Options
+    │       └── Features/                    # Zero horizontal layers — each feature owns everything it touches
+    │           ├── Activities/              # Activity.cs (ToggleAttendance + guards + EF Config), WaitlistPromotionNotifier, ActivitiesFeature, Commands/ & Queries/
+    │           ├── Audit/                   # AuditLog.cs (Entity + EF Config + AuditLogger), AuditFeature & Queries/
+    │           ├── Comments/                # Comment.cs (Entity + EF Config) & CommentHub.cs (SignalR + Redis Backplane)
+    │           ├── Diagnostics/             # Queries/DiagnosticsEndpoints.cs (Dev-only)
+    │           ├── Identity/                # AppUser.cs, KeycloakAuth.cs, UserRoleCache, EmailService, IdentityFeature, Commands/ & Queries/
+    │           ├── Notifications/           # Notification.cs, NotificationService (Redis-backed SSE Broker), NotificationsFeature, Commands/ & Queries/
+    │           ├── Payments/                # TicketOrder.cs, StripePaymentService, TicketFulfillment (Atomic UoW), PaymentsFeature, Commands/ & Queries/
+    │           └── Profiles/                # ProfileEntities.cs, PhotoAccessor, ProfilesFeature, Commands/ & Queries/
     └── tests/
-        ├── Architecture.Tests/            # Compile-time module isolation, Hangfire jobs, and seeder enforcement
-        ├── Core.Tests/                    # Rich domain models, Waitlist, Ticket CheckIn, SSE, KeycloakClaims, HangfireOptions
-        └── Integration.Tests/             # PostgreSQL integration tests
+        ├── Core.Tests/                      # Domain invariants, ArchitectureFitnessTests, Role cache, Stripe/Photo/SSE unit tests
+        └── Integration.Tests/               # PostgreSQL 17 Testcontainers migrations + WebApplicationFactory endpoint tests
 ```
 
 ---
 
-## 2. Module Isolation Rules
+## 2. Core Design Principles
 
-- Every `*.Module` project references only `DevMeet.Shared`, its own `*.Contracts`, and other modules' `*.Contracts` — **never** another module's `*.Module`.
-- Inside each module, `Features/` is organized by CQRS intent: `Commands/`, `Queries/`, and `Events/`.
-- All domain entities use private constructors, encapsulated collections, and domain methods enforcing invariants.
+1. **Zero-Layer Feature-First Vertical Slice Architecture (`IFeatureInstaller`):**
+   - There are **no horizontal layers** (`Entities/`, `Infrastructure/`, `Repositories/`, `Modules/`, `Contracts/`).
+   - Every folder inside `Features/` owns its own **Rich Domain Entity + EF Core `IEntityTypeConfiguration<T>` + Services + Hangfire Jobs + DI Installer (`IFeatureInstaller`) + FastEndpoints** organized into `Commands/` and `Queries/`.
+   - `Program.cs` auto-discovers all feature installers via `AddApplicationFeatures()` and `AppDbContext` discovers all EF Core configurations via `ApplyConfigurationsFromAssembly()`.
+   - `ArchitectureFitnessTests` in `Core.Tests` automatically enforces slice boundaries, endpoint namespaces, and DTO encapsulation on every test run.
+
+2. **Transactional Integrity, Seat-Hold Concurrency & Multi-Instance Redis Backplane:**
+   - **Atomic Webhook Fulfillment:** `ProcessStripeWebhookEndpoint`, `SandboxCompleteOrderEndpoint`, and `RefundOrderEndpoint` commit webhook deduplication, order state transition, and `ActivityAttendee` / `Waitlist` updates inside one atomic `SaveChangesAsync` transaction before dispatching emails or SSE notifications.
+   - **Paid Checkout Overselling Guard:** `CreateCheckoutEndpoint` uses a PostgreSQL transaction-scoped advisory lock (`pg_advisory_xact_lock`) inside EF's execution strategy, counting active pending orders (< 30 min) alongside confirmed attendees to reserve a seat before calling Stripe.
+   - **Redis 7 Backplane (with graceful in-memory fallback):** When `ConnectionStrings:Redis` is present, SignalR, SSE single-use tickets & pub/sub, `OutputCache`, and `IUserRoleCache` (distributed user role lookup with explicit invalidation on role changes) share state seamlessly across API replicas. When absent, local development falls back cleanly to in-memory stores.
+
+3. **Backend ↔ Frontend Contract Sync (`openapi-typescript`):**
+   - `dotnet run --project backend\src\DevMeet.API\DevMeet.API.csproj -- --export-openapi openapi.v1.json` generates the OpenAPI contract offline without DB/Redis dependencies.
+   - `npm run generate:api-types` in `frontend/` compiles `src/core/api/schema.d.ts` directly from the OpenAPI spec.
+
+4. **Security & Auditability:**
+   - Next.js BFF keeps Keycloak tokens in an AES-256-GCM encrypted `HttpOnly` cookie (`devmeet_session`) while React forms handle Login, Sign Up, and Password Reset.
+   - Photo uploads enforce 5 MB max size, allowed extensions/MIME types, and binary magic-byte header validation (JPG/PNG/WebP).
+   - Admin and financial operations record immutable entries in `AuditLogs`.
 
 ---
 
@@ -65,7 +76,7 @@
 - **Queues:** `critical` → `default` → `maintenance`.
 - **Active Jobs:**
   1. `SendEmailJob` (`critical`, fire-and-forget, 3 retries): Ticket confirmation emails with `CheckInCode` & waitlist promotion emails via Resend.
-  2. `ExpireStalePendingOrdersJob` (`default`, `*/15 * * * *`): Expires `Pending` ticket orders older than 30 minutes.
+  2. `ExpireStalePendingOrdersJob` (`default`, `*/15 * * * *`): Expires `Pending` ticket orders older than 30 minutes (releasing reserved seats).
   3. `SendUpcomingActivityRemindersJob` (`default`, `0 * * * *`): Sends idempotent (`ReminderSentAtUtc == null`) 24-hour reminders to attendees.
   4. `CleanupPaymentRecordsJob` (`maintenance`, `0 */6 * * *`): Removes expired `IdempotencyRecords` and `ProcessedWebhookEvents` > 90 days.
   5. `CleanupOldNotificationsJob` (`maintenance`, `0 4 * * *`): Removes read `Notifications` > 60 days.

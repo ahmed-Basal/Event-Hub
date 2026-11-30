@@ -6,7 +6,11 @@
     "dev": "next dev --turbopack -p 3000",
     "build": "next build --turbopack",
     "start": "next start -p 3000",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:e2e": "playwright test",
+    "screenshots": "node scripts/capture-readme-screenshots.mjs",
+    "generate:api-types": "openapi-typescript ../backend/src/DevMeet.API/openapi.v1.json -o src/core/api/schema.d.ts",
+    "generate:api-types:live": "openapi-typescript http://localhost:5000/openapi/v1.json -o src/core/api/schema.d.ts"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",
@@ -36,12 +40,14 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/leaflet": "^1.9.18",
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "eslint": "^9.26.0",
     "eslint-config-next": "^15.3.2",
+    "openapi-typescript": "^7.13.0",
     "typescript": "^5.8.3"
   }
 }

@@ -13,6 +13,9 @@ body {
   background-color: #0A0E1A;
   color: #FFFFFF;
   min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Custom Dark Scrollbar */

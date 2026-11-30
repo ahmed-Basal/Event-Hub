@@ -26,7 +26,7 @@ export default function Footer() {
         },
       }}
     >
-      <Container maxWidth="xl">
+      <Container maxWidth="lg">
         <Box
           sx={{
             display: 'grid',
@@ -35,8 +35,8 @@ export default function Footer() {
               sm: 'repeat(2, 1fr)',
               md: '2fr 1fr 1fr 1.5fr',
             },
-            gap: { xs: 4, md: 5 },
-            py: { xs: 5, md: 6 },
+            gap: { xs: 3.5, md: 5 },
+            py: { xs: 4, md: 5 },
           }}
         >
           <Box>

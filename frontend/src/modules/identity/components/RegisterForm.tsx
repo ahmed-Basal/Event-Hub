@@ -75,7 +75,6 @@ export default function RegisterForm() {
       });
       toast.success('Account created! Welcome to DevMeet.');
       router.push('/activities');
-      router.refresh();
     } catch (error) {
       setServerError(extractAuthErrorMessage(error, 'Could not create your account. Please try again.'));
     }

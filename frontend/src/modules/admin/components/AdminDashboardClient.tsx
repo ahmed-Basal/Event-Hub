@@ -33,11 +33,11 @@ import {
 import { format } from 'date-fns';
 import { toast } from 'react-toastify';
 import { adminApi } from '../api/adminApi';
-import type { AdminDashboardDto, AdminUserDto } from '../types';
+import type { AdminDashboardDto, AdminUserDto, AuditLogDto } from '../types';
 import { useAccount } from '@modules/identity';
 import { tokens } from '@/theme/tokens';
 
-const ALL_ROLES = ['Admin', 'Organizer', 'Member'] as const;
+const ALL_ROLES = ['Admin', 'Organizer', 'Moderator', 'User'] as const;
 
 export default function AdminDashboardClient() {
   const queryClient = useQueryClient();
@@ -55,6 +55,12 @@ export default function AdminDashboardClient() {
     queryKey: ['admin', 'dashboard'],
     queryFn: adminApi.getDashboard,
     enabled: isAdmin,
+  });
+
+  const { data: auditLogs = [] } = useQuery<AuditLogDto[]>({
+    queryKey: ['admin', 'audit-logs'],
+    queryFn: () => adminApi.getAuditLogs(1, 50),
+    enabled: isAdmin && tab === 3,
   });
 
   const updateRolesMutation = useMutation({
@@ -245,6 +251,7 @@ export default function AdminDashboardClient() {
           <Tab label={`Users & Roles (${users.length})`} />
           <Tab label={`Orders & Refunds (${dashboard?.orders.length ?? 0})`} />
           <Tab label={`Events Moderation (${dashboard?.activities.length ?? 0})`} />
+          <Tab label="Audit Logs" />
         </Tabs>
 
         {tab === 0 && (
@@ -473,6 +480,55 @@ export default function AdminDashboardClient() {
                     </TableCell>
                   </TableRow>
                 ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+
+        {tab === 3 && (
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow sx={{ bgcolor: tokens.surface2 }}>
+                  <TableCell sx={{ fontWeight: 700 }}>Time (UTC)</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Actor</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Action</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Target</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Details</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {auditLogs.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} align="center" sx={{ py: 4, color: tokens.textSecondary }}>
+                      No audit events recorded yet.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  auditLogs.map((log) => (
+                    <TableRow key={log.id} hover>
+                      <TableCell sx={{ color: tokens.textSecondary, whiteSpace: 'nowrap' }}>
+                        {format(new Date(log.timestampUtc), 'dd MMM yyyy HH:mm:ss')}
+                      </TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>
+                        {log.actorUsername || log.actorUserId}
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          label={log.action}
+                          sx={{ bgcolor: `${tokens.primary}22`, color: tokens.primaryLight }}
+                        />
+                      </TableCell>
+                      <TableCell sx={{ color: tokens.textSecondary }}>
+                        {log.entityType}: {log.entityId}
+                      </TableCell>
+                      <TableCell sx={{ color: tokens.textSecondary, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {log.detailsJson || '—'}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </TableContainer>

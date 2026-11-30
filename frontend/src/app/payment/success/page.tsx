@@ -70,8 +70,8 @@ function PaymentSuccessContent() {
       sx={{
         maxWidth: 520,
         mx: 'auto',
-        mt: 6,
-        p: 5,
+        mt: { xs: 3, md: 5 },
+        p: { xs: 3, sm: 4.5 },
         textAlign: 'center',
         borderRadius: '18px',
         display: 'flex',

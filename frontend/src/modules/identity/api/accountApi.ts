@@ -14,8 +14,9 @@ export interface ForgotPasswordResponse {
 }
 
 export function extractAuthErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError<{ message?: string }>(error)) {
-    return error.response?.data?.message || fallback;
+  if (axios.isAxiosError<{ message?: string; detail?: string; title?: string; errors?: string[] }>(error)) {
+    const data = error.response?.data;
+    return data?.detail || data?.message || data?.errors?.[0] || data?.title || fallback;
   }
   if (error instanceof Error && error.message) {
     return error.message;

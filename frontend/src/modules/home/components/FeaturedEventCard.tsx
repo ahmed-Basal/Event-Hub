@@ -12,13 +12,15 @@ import {
 } from '@mui/icons-material';
 import { format } from 'date-fns';
 import { getCategoryImage, type Activity } from '@modules/activities';
-import { formatLocalDateTime } from '@/core/utils/dateUtils';
+import { formatLocalDateTime, formatUtcDateTime } from '@/core/utils/dateUtils';
 import { tokens } from '@/theme/tokens';
 
 function useCountdown(targetDate?: string) {
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     if (!targetDate) return;
     const calc = () => {
       const diff = Math.max(0, new Date(targetDate).getTime() - Date.now());
@@ -34,15 +36,21 @@ function useCountdown(targetDate?: string) {
     return () => clearInterval(timer);
   }, [targetDate]);
 
-  return timeLeft;
+  return { timeLeft, mounted };
 }
 
 export default function FeaturedEventCard({ activity }: { activity: Activity }) {
-  const countdown = useCountdown(activity.date);
-  const formattedMonth = activity.date ? format(new Date(activity.date), 'MMM') : 'OCT';
-  const formattedDay = activity.date ? format(new Date(activity.date), 'dd') : '25';
+  const { timeLeft: countdown, mounted } = useCountdown(activity.date);
+  const utcShifted = activity.date
+    ? new Date(new Date(activity.date).getTime() + new Date(activity.date).getTimezoneOffset() * 60_000)
+    : null;
+  const displayDate = activity.date ? (mounted ? new Date(activity.date) : utcShifted!) : null;
+  const formattedMonth = displayDate ? format(displayDate, 'MMM') : 'OCT';
+  const formattedDay = displayDate ? format(displayDate, 'dd') : '25';
   const formattedFullDate = activity.date
-    ? formatLocalDateTime(activity.date, 'EEEE, dd MMM yyyy • h:mm a')
+    ? mounted
+      ? formatLocalDateTime(activity.date, 'EEEE, dd MMM yyyy • h:mm a')
+      : formatUtcDateTime(activity.date, 'EEEE, dd MMM yyyy • h:mm a')
     : 'Date to be announced';
 
   const cover = getCategoryImage(activity.category, activity.image);
@@ -51,7 +59,7 @@ export default function FeaturedEventCard({ activity }: { activity: Activity }) 
     <Box
       sx={{
         width: '100%',
-        maxWidth: { xs: '100%', sm: 460, lg: 470 },
+        maxWidth: { xs: '100%', sm: 420, lg: 420 },
         position: 'relative',
         filter: 'drop-shadow(0 20px 40px rgba(0, 0, 0, 0.6))',
         transition: 'transform 0.3s ease, filter 0.3s ease',
@@ -121,13 +129,13 @@ export default function FeaturedEventCard({ activity }: { activity: Activity }) 
           </Box>
 
           {/* Artwork Banner */}
-          <Box sx={{ height: 195, position: 'relative' }}>
+          <Box sx={{ height: { xs: 165, sm: 175 }, position: 'relative' }}>
             <Image
               src={cover}
               alt={activity.title}
               fill
               priority
-              sizes="470px"
+              sizes="420px"
               style={{ objectFit: 'cover' }}
             />
             <Box
@@ -164,7 +172,7 @@ export default function FeaturedEventCard({ activity }: { activity: Activity }) 
           </Box>
 
           {/* Ticket Body */}
-          <Box sx={{ px: 3, pb: 3, pt: 1.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Box sx={{ px: 2.5, pb: 2.5, pt: 1.5, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
             <Typography variant="h6" fontWeight={800} sx={{ lineHeight: 1.3 }}>
               {activity.title}
             </Typography>
@@ -204,7 +212,7 @@ export default function FeaturedEventCard({ activity }: { activity: Activity }) 
             )}
 
             {/* Countdown Strip */}
-            {new Date(activity.date).getTime() <= Date.now() ? (
+            {mounted && new Date(activity.date).getTime() <= Date.now() ? (
               <Box
                 sx={{
                   p: 1.5,

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import axios from 'axios';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -17,7 +18,14 @@ export default function AppProviders({ children }: { children: ReactNode }) {
           queries: {
             staleTime: 30_000,
             refetchOnWindowFocus: false,
-            retry: 1,
+            retry: (failureCount, error) => {
+              if (failureCount >= 1) return false;
+              if (axios.isAxiosError(error)) {
+                const status = error.response?.status;
+                if (status && status >= 400 && status < 500) return false;
+              }
+              return true;
+            },
           },
         },
       })
