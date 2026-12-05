@@ -11,19 +11,16 @@ public sealed class ExpireStalePendingOrdersJob(
 {
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        var cutoff = DateTimeOffset.UtcNow.AddMinutes(-30);
+        var cutoff = DateTimeOffset.UtcNow.AddMinutes(-35);
 
-        var staleOrders = await db.TicketOrders
+        var updated = await db.TicketOrders
             .Where(o => o.Status == PaymentStatus.Pending && o.CreatedAt < cutoff)
-            .ToListAsync(ct);
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, PaymentStatus.Failed), ct);
 
-        if (staleOrders.Count == 0) return;
-
-        foreach (var order in staleOrders)
-            order.MarkExpired();
-
-        await db.SaveChangesAsync(ct);
-        logger.LogInformation("Marked {Count} stale pending ticket orders as Failed.", staleOrders.Count);
+        if (updated > 0)
+        {
+            logger.LogInformation("Marked {Count} stale pending ticket orders as Failed.", updated);
+        }
     }
 }
 

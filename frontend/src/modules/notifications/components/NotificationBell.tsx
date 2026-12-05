@@ -28,7 +28,7 @@ import { useNotifications } from '../hooks/useNotifications';
 export default function NotificationBell() {
   const router = useRouter();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const { notifications, unreadCount, markRead, markAllRead } = useNotifications(true);
+  const { notifications, unreadCount, isLoading, markRead, markAllRead } = useNotifications(true);
 
   const open = Boolean(anchorEl);
 
@@ -113,6 +113,7 @@ export default function NotificationBell() {
           {unreadCount > 0 && (
             <Button
               size="small"
+              disabled={markAllRead.isPending}
               startIcon={<DoneAllIcon sx={{ fontSize: 16 }} />}
               onClick={() => markAllRead.mutate()}
               sx={{ color: tokens.primaryLight, fontSize: '0.75rem' }}
@@ -124,7 +125,13 @@ export default function NotificationBell() {
         <Divider />
 
         <List sx={{ maxHeight: 380, overflowY: 'auto', p: 0 }}>
-          {notifications.length === 0 ? (
+          {isLoading ? (
+            <Box sx={{ py: 5, textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary">
+                Loading notifications...
+              </Typography>
+            </Box>
+          ) : notifications.length === 0 ? (
             <Box sx={{ py: 5, textAlign: 'center' }}>
               <Typography variant="body2" color="text.secondary">
                 You&apos;re all caught up!

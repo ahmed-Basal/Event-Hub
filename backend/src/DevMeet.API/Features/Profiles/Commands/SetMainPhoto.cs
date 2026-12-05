@@ -18,14 +18,15 @@ public sealed class SetMainPhotoEndpoint(
 {
     public override void Configure()
     {
-        Put("/api/profiles/{photoId}/setMain");
+        Put("/api/profiles/photos/set-main", "/api/profiles/{photoId}/setMain");
     }
 
     public override async Task HandleAsync(SetMainPhotoRequest req, CancellationToken ct)
     {
         var userId = currentUser.UserId;
+        var decodedPhotoId = Uri.UnescapeDataString(req.PhotoId ?? string.Empty);
         var photos = await db.Photos.Where(p => p.UserId == userId).ToListAsync(ct);
-        var target = photos.FirstOrDefault(p => p.Id == req.PhotoId);
+        var target = photos.FirstOrDefault(p => p.Id == decodedPhotoId);
 
         if (target is null)
         {

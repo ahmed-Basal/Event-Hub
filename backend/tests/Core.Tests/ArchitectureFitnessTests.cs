@@ -24,7 +24,10 @@ public class ArchitectureFitnessTests
         typeof(Comment),
         typeof(Notification),
         typeof(Photo),
-        typeof(AuditLog)
+        typeof(AuditLog),
+        typeof(UserFollowing),
+        typeof(IdempotencyRecord),
+        typeof(ProcessedWebhookEvent)
     ];
 
     [Fact]
@@ -71,7 +74,7 @@ public class ArchitectureFitnessTests
     }
 
     [Fact]
-    public void Endpoints_ShouldNotExposeEfEntitiesDirectlyAsResponseDtos()
+    public void Endpoints_ShouldNotExposeEfEntitiesDirectlyOrUntypedObjectAsResponseDtos()
     {
         var endpoints = ApiAssembly.GetTypes()
             .Where(t => !t.IsAbstract && !t.IsInterface && typeof(IEndpoint).IsAssignableFrom(t))
@@ -80,16 +83,31 @@ public class ArchitectureFitnessTests
         foreach (var endpoint in endpoints)
         {
             var baseType = endpoint.BaseType;
+            var isNoResponseEndpoint = baseType == typeof(EndpointWithoutRequest) ||
+                (baseType is not null &&
+                 baseType.IsGenericType &&
+                 baseType.GetGenericTypeDefinition() == typeof(Endpoint<>));
+
             while (baseType is not null && baseType != typeof(object))
             {
                 if (baseType.IsGenericType)
                 {
-                    foreach (var genericArg in baseType.GetGenericArguments())
+                    var args = baseType.GetGenericArguments();
+                    for (var i = 0; i < args.Length; i++)
                     {
-                        var unwrapped = UnwrapApiResponse(genericArg);
-                        Assert.False(
-                            DomainEntityTypes.Contains(unwrapped),
-                            $"Endpoint '{endpoint.Name}' must not return EF entity '{unwrapped.Name}' directly.");
+                        if (isNoResponseEndpoint && i == 1 && args[i] == typeof(object))
+                            continue;
+
+                        foreach (var leaf in FlattenGenericArguments(args[i]))
+                        {
+                            Assert.False(
+                                DomainEntityTypes.Contains(leaf),
+                                $"Endpoint '{endpoint.Name}' must not return EF entity '{leaf.Name}' directly.");
+
+                            Assert.False(
+                                leaf == typeof(object),
+                                $"Endpoint '{endpoint.Name}' must not return untyped 'object' in response DTO.");
+                        }
                     }
                 }
                 baseType = baseType.BaseType;
@@ -104,7 +122,7 @@ public class ArchitectureFitnessTests
             .Where(t => !t.IsAbstract && !t.IsInterface && typeof(IFeatureInstaller).IsAssignableFrom(t))
             .ToList();
 
-        Assert.True(installers.Count >= 6, $"Expected at least 6 IFeatureInstaller implementations, found {installers.Count}.");
+        Assert.True(installers.Count >= 7, $"Expected at least 7 IFeatureInstaller implementations, found {installers.Count}.");
 
         foreach (var installer in installers)
         {
@@ -112,13 +130,48 @@ public class ArchitectureFitnessTests
         }
     }
 
-    private static Type UnwrapApiResponse(Type type)
+    [Fact]
+    public void SharedRootTypes_ShouldNotDependOnFeatures()
     {
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ApiResponse<>))
+        var sharedTypes = ApiAssembly.GetTypes()
+            .Where(t => string.Equals(t.Namespace, "DevMeet.API.Shared", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.NotEmpty(sharedTypes);
+
+        foreach (var type in sharedTypes)
         {
-            return type.GetGenericArguments()[0];
+            var referencedTypes = type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static)
+                .Select(f => f.FieldType)
+                .Concat(type.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static)
+                    .Select(p => p.PropertyType))
+                .Concat(type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly)
+                    .SelectMany(m => m.GetParameters().Select(p => p.ParameterType).Append(m.ReturnType)));
+
+            foreach (var refType in referencedTypes)
+            {
+                foreach (var leaf in FlattenGenericArguments(refType))
+                {
+                    Assert.False(
+                        leaf.Namespace?.StartsWith("DevMeet.API.Features.", StringComparison.Ordinal) == true,
+                        $"Shared type '{type.Name}' must not depend on Feature type '{leaf.FullName}'.");
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<Type> FlattenGenericArguments(Type type)
+    {
+        if (!type.IsGenericType)
+        {
+            yield return type;
+            yield break;
         }
 
-        return type;
+        foreach (var arg in type.GetGenericArguments())
+        {
+            foreach (var leaf in FlattenGenericArguments(arg))
+                yield return leaf;
+        }
     }
 }

@@ -9,7 +9,7 @@ export function middleware(request: NextRequest) {
 
   if (PROTECTED_PATHS.some((p) => pathname.startsWith(p)) && !hasSessionCookie) {
     const loginUrl = new URL('/login', request.url);
-    loginUrl.searchParams.set('returnTo', pathname);
+    loginUrl.searchParams.set('returnTo', `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(loginUrl);
   }
 

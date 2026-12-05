@@ -2,6 +2,7 @@ using System.Net;
 using DevMeet.API.Features.Audit;
 using DevMeet.API.Shared;
 using FastEndpoints;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 
 namespace DevMeet.API.Features.Identity.Commands;
@@ -12,8 +13,21 @@ public sealed class UpdateUserRolesRequest
     public List<string> Roles { get; init; } = [];
 }
 
+public sealed class UpdateUserRolesValidator : Validator<UpdateUserRolesRequest>
+{
+    public UpdateUserRolesValidator()
+    {
+        RuleFor(x => x.Username).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Roles)
+            .NotEmpty()
+            .Must(roles => roles.All(r => AppRoles.All.Contains(r, StringComparer.OrdinalIgnoreCase)))
+            .WithMessage($"Roles must be one of: {string.Join(", ", AppRoles.All)}.");
+    }
+}
+
 public sealed class UpdateUserRolesEndpoint(
     AppDbContext db,
+    ICurrentUser currentUser,
     IUserRoleCache roleCache,
     IAuditLogger auditLogger)
     : Endpoint<UpdateUserRolesRequest, ApiResponse<List<string>>>
@@ -34,17 +48,25 @@ public sealed class UpdateUserRolesEndpoint(
             return;
         }
 
+        if (user.Id == currentUser.UserIdOrNull &&
+            !req.Roles.Any(r => string.Equals(r, AppRoles.Admin, StringComparison.OrdinalIgnoreCase)))
+        {
+            await Send.ResponseAsync(
+                ApiResponse<List<string>>.Fail(HttpStatusCode.BadRequest, "You cannot remove your own Admin role."),
+                400,
+                ct);
+            return;
+        }
+
         var previousRoles = user.Roles.ToList();
         user.SetRoles(req.Roles);
-        await db.SaveChangesAsync(ct);
-        await roleCache.InvalidateAsync(user.Id, ct);
-
-        await auditLogger.LogAsync(
+        auditLogger.Stage(
             "UserRolesUpdated",
             "AppUser",
             user.Id,
-            new { user.UserName, previousRoles, newRoles = user.Roles },
-            ct);
+            new { user.UserName, previousRoles, newRoles = user.Roles });
+        await db.SaveChangesAsync(ct);
+        await roleCache.InvalidateAsync(user.Id, ct);
 
         await Send.OkAsync(ApiResponse<List<string>>.Ok(user.Roles.ToList()), ct);
     }

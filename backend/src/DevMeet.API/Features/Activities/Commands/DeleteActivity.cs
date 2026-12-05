@@ -1,5 +1,6 @@
 using System.Net;
 using DevMeet.API.Features.Identity;
+using DevMeet.API.Features.Payments;
 using DevMeet.API.Shared;
 using FastEndpoints;
 using Microsoft.AspNetCore.OutputCaching;
@@ -29,6 +30,20 @@ public sealed class DeleteActivityEndpoint(AppDbContext db, IOutputCacheStore ou
         if (activity is null)
         {
             await Send.ResponseAsync(ApiResponse<string>.Fail(HttpStatusCode.NotFound, "Activity not found."), 404, ct);
+            return;
+        }
+
+        var hasActiveOrders = await db.TicketOrders.AnyAsync(
+            o => o.ActivityId == activity.Id &&
+                 (o.Status == PaymentStatus.Paid || o.Status == PaymentStatus.Pending),
+            ct);
+
+        if (hasActiveOrders)
+        {
+            await Send.ResponseAsync(
+                ApiResponse<string>.Fail(HttpStatusCode.Conflict, "Cannot delete an activity with paid or pending ticket orders. Cancel and refund orders first."),
+                409,
+                ct);
             return;
         }
 

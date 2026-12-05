@@ -11,7 +11,7 @@ public sealed class KeycloakOptions
     public const string SectionName = "Keycloak";
     public string Authority { get; set; } = "http://localhost:8082/realms/reactivities";
     public string Audience { get; set; } = "reactivities-api";
-    public bool RequireHttpsMetadata { get; set; }
+    public bool RequireHttpsMetadata { get; set; } = true;
     public string? ValidIssuer { get; set; }
 }
 

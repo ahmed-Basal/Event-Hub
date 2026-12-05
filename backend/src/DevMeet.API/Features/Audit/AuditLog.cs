@@ -73,6 +73,7 @@ public sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
 
 public interface IAuditLogger
 {
+    void Stage(string action, string entityType, string entityId, object? details = null);
     Task LogAsync(string action, string entityType, string entityId, object? details = null, CancellationToken ct = default);
 }
 
@@ -81,12 +82,7 @@ public sealed class AuditLogger(
     ICurrentUser currentUser,
     IHttpContextAccessor httpContextAccessor) : IAuditLogger
 {
-    public async Task LogAsync(
-        string action,
-        string entityType,
-        string entityId,
-        object? details = null,
-        CancellationToken ct = default)
+    public void Stage(string action, string entityType, string entityId, object? details = null)
     {
         var httpContext = httpContextAccessor.HttpContext;
         var entry = AuditLog.Create(
@@ -100,6 +96,16 @@ public sealed class AuditLogger(
             traceId: httpContext?.TraceIdentifier);
 
         db.AuditLogs.Add(entry);
+    }
+
+    public async Task LogAsync(
+        string action,
+        string entityType,
+        string entityId,
+        object? details = null,
+        CancellationToken ct = default)
+    {
+        Stage(action, entityType, entityId, details);
         await db.SaveChangesAsync(ct);
     }
 }

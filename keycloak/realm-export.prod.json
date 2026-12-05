@@ -1,0 +1,126 @@
+{
+  "id": "reactivities",
+  "realm": "reactivities",
+  "displayName": "DevMeet",
+  "loginTheme": "devmeet",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "verifyEmail": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "revokeRefreshToken": true,
+  "passwordPolicy": "length(10) and digits(1) and lowerCase(1) and upperCase(1) and specialChars(1)",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyInitialCounter": 0,
+  "otpPolicyDigits": 6,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyPeriod": 30,
+  "otpSupportedApplications": [
+    "totpAppFreeOTPName",
+    "totpAppGoogleName",
+    "totpAppMicrosoftAuthenticatorName"
+  ],
+  "requiredActions": [
+    {
+      "alias": "CONFIGURE_TOTP",
+      "name": "Configure OTP",
+      "providerId": "CONFIGURE_TOTP",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 10
+    },
+    {
+      "alias": "VERIFY_EMAIL",
+      "name": "Verify Email",
+      "providerId": "VERIFY_EMAIL",
+      "enabled": true,
+      "defaultAction": true,
+      "priority": 50
+    }
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "User",
+        "description": "Standard DevMeet User Role"
+      },
+      {
+        "name": "Organizer",
+        "description": "Event Organizer Role (Create, Manage, Check-in Events)"
+      },
+      {
+        "name": "Moderator",
+        "description": "Community Moderator Role"
+      },
+      {
+        "name": "Admin",
+        "description": "Platform Administrator Role"
+      }
+    ]
+  },
+  "defaultRoles": [
+    "User"
+  ],
+  "clients": [
+    {
+      "clientId": "reactivities-api",
+      "name": "DevMeet Backend API",
+      "description": "Bearer token resource server for .NET Core API",
+      "enabled": true,
+      "bearerOnly": true,
+      "protocol": "openid-connect"
+    },
+    {
+      "clientId": "reactivities-web",
+      "name": "DevMeet React Frontend",
+      "description": "Public SPA/BFF client using Authorization Code + PKCE flow",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "https://app.devmeet.example/api/auth/callback"
+      ],
+      "webOrigins": [
+        "https://app.devmeet.example"
+      ],
+      "protocolMappers": [
+        {
+          "name": "reactivities-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "reactivities-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm-roles-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    }
+  ]
+}

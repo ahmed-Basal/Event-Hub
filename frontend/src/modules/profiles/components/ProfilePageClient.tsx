@@ -77,7 +77,7 @@ export default function ProfilePageClient({ username, initialProfile }: Props) {
     },
   });
 
-  const { data: profile, isLoading } = useQuery({
+  const { data: profile, isLoading, isError } = useQuery({
     queryKey: ['profiles', username],
     queryFn: () => profilesApi.get(username),
     initialData: initialProfile ?? undefined,
@@ -109,10 +109,18 @@ export default function ProfilePageClient({ username, initialProfile }: Props) {
 
   const followMutation = useMutation({
     mutationFn: () => profilesApi.followToggle(username),
-    onSuccess: (nowFollowing) => {
+    onSuccess: (message) => {
       queryClient.invalidateQueries({ queryKey: ['profiles', username] });
       queryClient.invalidateQueries({ queryKey: ['profiles', username, 'follow-list'] });
-      toast.success(nowFollowing ? `Following ${profile?.displayName}` : 'Unfollowed');
+      if (currentUser?.username) {
+        queryClient.invalidateQueries({ queryKey: ['profiles', currentUser.username] });
+        queryClient.invalidateQueries({ queryKey: ['profiles', currentUser.username, 'follow-list'] });
+      }
+      queryClient.invalidateQueries({ queryKey: ['activities'] });
+      const isFollowed = typeof message === 'string'
+        ? message.toLowerCase().startsWith('follow')
+        : !profile?.following;
+      toast.success(isFollowed ? `Following ${profile?.displayName}` : 'Unfollowed');
     },
   });
 
@@ -153,8 +161,21 @@ export default function ProfilePageClient({ username, initialProfile }: Props) {
     },
   });
 
-  if (isLoading || !profile) {
+  if (isLoading) {
     return <Skeleton variant="rounded" height={360} sx={{ borderRadius: '16px', bgcolor: tokens.surface }} />;
+  }
+
+  if (isError || !profile) {
+    return (
+      <Paper sx={{ p: 5, textAlign: 'center', borderRadius: '18px' }}>
+        <Typography variant="h6" fontWeight={700} gutterBottom>
+          Profile not found
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          We couldn&apos;t load this developer profile right now.
+        </Typography>
+      </Paper>
+    );
   }
 
   const isCurrentUser = Boolean(currentUser && currentUser.username === profile.username);

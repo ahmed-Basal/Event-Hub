@@ -24,17 +24,17 @@ export const adminApi = {
     return res.data.data;
   },
   refundOrder: async (orderId: string) => {
-    const res = await agent.post(`/admin/orders/${orderId}/refund`);
+    const res = await agent.post(`/admin/orders/${encodeURIComponent(orderId)}/refund`);
     return res.data;
   },
   toggleCancelActivity: async (id: string) => {
-    const res = await agent.post<{ succeeded: boolean; isCancelled: boolean }>(
-      `/admin/activities/${id}/toggle-cancel`
+    const res = await agent.post<{ succeeded: boolean; isCancelled?: boolean; data?: { isCancelled: boolean } }>(
+      `/admin/activities/${encodeURIComponent(id)}/toggle-cancel`
     );
     return res.data;
   },
   deleteActivity: async (id: string) => {
-    const res = await agent.delete(`/admin/activities/${id}`);
+    const res = await agent.delete(`/admin/activities/${encodeURIComponent(id)}`);
     return res.data;
   },
 };

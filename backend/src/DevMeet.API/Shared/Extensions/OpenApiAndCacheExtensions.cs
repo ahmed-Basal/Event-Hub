@@ -1,5 +1,6 @@
 using DevMeet.API.Shared.Options;
 using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.Extensions.Primitives;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
@@ -39,10 +40,8 @@ public static class OpenApiExtensions
                 };
 
                 document.Components ??= new OpenApiComponents();
-                if (document.Components.SecuritySchemes != null)
-                {
-                    document.Components.SecuritySchemes["Bearer"] = securityScheme;
-                }
+                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+                document.Components.SecuritySchemes["Bearer"] = securityScheme;
 
                 return Task.CompletedTask;
             });
@@ -86,7 +85,10 @@ public sealed class PublicEventsOutputCachePolicy : IOutputCachePolicy
         context.AllowCacheLookup = attemptCache;
         context.AllowCacheStorage = attemptCache;
         context.AllowLocking = true;
-        context.CacheVaryByRules.QueryKeys = "*";
+        var path = request.Path.Value ?? string.Empty;
+        context.CacheVaryByRules.QueryKeys = path.StartsWith("/api/home", StringComparison.OrdinalIgnoreCase)
+            ? StringValues.Empty
+            : new StringValues(["pageNumber", "pageSize", "category", "status", "date", "startDate", "filter", "search", "city", "pricing", "sortBy"]);
         context.Tags.Add("activities");
         context.ResponseExpirationTimeSpan = TimeSpan.FromSeconds(60);
 

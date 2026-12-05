@@ -1,5 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.CookiePolicy;
 using Microsoft.AspNetCore.RateLimiting;
@@ -12,14 +11,14 @@ public static class SecurityExtensions
 
     public static IServiceCollection AddAppSecurityServices(
         this IServiceCollection services,
-        IConfiguration? config = null)
+        IConfiguration? config = null,
+        IHostEnvironment? env = null)
     {
         services.AddHsts(options =>
         {
             options.Preload = true;
             options.IncludeSubDomains = true;
             options.MaxAge = TimeSpan.FromDays(365);
-            options.ExcludedHosts.Clear();
         });
 
         services.AddHttpsRedirection(options =>
@@ -31,7 +30,9 @@ public static class SecurityExtensions
         services.Configure<CookiePolicyOptions>(options =>
         {
             options.HttpOnly = HttpOnlyPolicy.Always;
-            options.Secure = CookieSecurePolicy.SameAsRequest;
+            options.Secure = env?.IsProduction() == true
+                ? CookieSecurePolicy.Always
+                : CookieSecurePolicy.SameAsRequest;
             options.MinimumSameSitePolicy = SameSiteMode.Lax;
         });
 
@@ -64,26 +65,22 @@ public static class SecurityExtensions
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
             {
                 var path = httpContext.Request.Path.Value ?? string.Empty;
-                if (path.StartsWith("/health", StringComparison.OrdinalIgnoreCase)
-                    || path.StartsWith("/metrics", StringComparison.OrdinalIgnoreCase)
-                    || path.StartsWith("/hangfire", StringComparison.OrdinalIgnoreCase))
+                if (path.StartsWith("/health", StringComparison.OrdinalIgnoreCase))
                 {
-                    return RateLimitPartition.GetNoLimiter("infra");
+                    return RateLimitPartition.GetNoLimiter("health");
                 }
 
-                var auth = httpContext.Request.Headers.Authorization.ToString();
                 string partitionKey;
-                if (auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) && auth.Length > 16)
+                if (httpContext.User.Identity?.IsAuthenticated == true)
                 {
-                    var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(auth)))[..16];
-                    partitionKey = $"user:{hash}";
+                    var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                        ?? httpContext.User.FindFirstValue("sub")
+                        ?? "authenticated";
+                    partitionKey = $"user:{userId}";
                 }
                 else
                 {
-                    var forwarded = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim();
-                    partitionKey = !string.IsNullOrWhiteSpace(forwarded)
-                        ? $"ip:{forwarded}"
-                        : $"ip:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous"}";
+                    partitionKey = $"ip:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous"}";
                 }
 
                 return RateLimitPartition.GetSlidingWindowLimiter(
@@ -97,20 +94,24 @@ public static class SecurityExtensions
                     });
             });
 
-            options.AddFixedWindowLimiter(policyName: AuthRateLimitPolicy, opt =>
-            {
-                opt.PermitLimit = 10;
-                opt.Window = TimeSpan.FromMinutes(1);
-                opt.QueueLimit = 0;
-            });
+            options.AddPolicy(AuthRateLimitPolicy, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: $"auth:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous"}",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
         });
 
         return services;
     }
 
-    public static WebApplication UseAppSecurity(this WebApplication app)
+    public static WebApplication UseAppSecurityHeaders(this WebApplication app)
     {
         var disableHttpsRedirection =
+            app.Environment.IsDevelopment() ||
             app.Environment.IsEnvironment("Docker") ||
             app.Environment.IsEnvironment("Testing") ||
             app.Configuration.GetValue<bool>("DisableHttpsRedirection");
@@ -123,18 +124,30 @@ public static class SecurityExtensions
 
         app.Use(async (context, next) =>
         {
-            context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
-            context.Response.Headers.Append("X-Frame-Options", "DENY");
-            context.Response.Headers.Append("Referrer-Policy", "strict-origin-when-cross-origin");
-            context.Response.Headers.Append("X-XSS-Protection", "1; mode=block");
-            context.Response.Headers.Append("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            context.Response.Headers["X-Frame-Options"] = "DENY";
+            context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+            context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+
+            var path = context.Request.Path.Value ?? string.Empty;
+            if (!path.StartsWith("/scalar", StringComparison.OrdinalIgnoreCase) &&
+                !path.StartsWith("/hangfire", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+            }
 
             await next();
         });
 
         app.UseCookiePolicy();
-        app.UseRateLimiter();
 
+        return app;
+    }
+
+    public static WebApplication UseAppSecurity(this WebApplication app)
+    {
+        app.UseAppSecurityHeaders();
+        app.UseRateLimiter();
         return app;
     }
 }

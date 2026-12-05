@@ -1,0 +1,84 @@
+using System.Security.Claims;
+using DevMeet.API.Features.Identity;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.IdentityModel.Tokens;
+
+namespace DevMeet.API.Shared.Extensions;
+
+public static class AuthenticationExtensions
+{
+    public static IServiceCollection AddAppAuthentication(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment env)
+    {
+        var keycloakSection = configuration.GetSection(KeycloakOptions.SectionName);
+        var keycloakAuthority = keycloakSection.GetValue<string>("Authority") ?? "http://localhost:8082/realms/reactivities";
+        var keycloakAudience = keycloakSection.GetValue<string>("Audience") ?? "reactivities-api";
+        var defaultRequireHttps = !(env.IsDevelopment() || env.IsEnvironment("Docker") || env.IsEnvironment("Testing"));
+        var keycloakRequireHttps = keycloakSection.GetValue<bool?>("RequireHttpsMetadata") ?? defaultRequireHttps;
+        var keycloakValidIssuer = keycloakSection.GetValue<string>("ValidIssuer") ?? keycloakAuthority;
+
+        services.AddAuthentication(options =>
+        {
+            options.DefaultScheme = "Keycloak";
+            options.DefaultAuthenticateScheme = "Keycloak";
+            options.DefaultChallengeScheme = "Keycloak";
+        })
+        .AddJwtBearer("Keycloak", opt =>
+        {
+            opt.Authority = keycloakAuthority;
+            opt.Audience = keycloakAudience;
+            opt.RequireHttpsMetadata = keycloakRequireHttps;
+            opt.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = keycloakValidIssuer,
+                ValidateAudience = !string.IsNullOrEmpty(keycloakAudience),
+                ValidAudiences = [keycloakAudience],
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.FromSeconds(30),
+                NameClaimType = "preferred_username",
+                RoleClaimType = ClaimTypes.Role
+            };
+
+            opt.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = async context =>
+                {
+                    var path = context.HttpContext.Request.Path;
+                    if (!path.StartsWithSegments("/comments"))
+                        return;
+
+                    var tokenOrTicket = context.Request.Query["access_token"].FirstOrDefault()
+                        ?? context.Request.Query["ticket"].FirstOrDefault();
+
+                    if (string.IsNullOrWhiteSpace(tokenOrTicket))
+                        return;
+
+                    // Opaque single-use SignalR ticket (does not contain JWT dots)
+                    if (!tokenOrTicket.Contains('.', StringComparison.Ordinal))
+                    {
+                        var cache = context.HttpContext.RequestServices.GetService<IDistributedCache>();
+                        if (cache is not null)
+                        {
+                            var cacheKey = $"comment-ticket:{tokenOrTicket}";
+                            var jwt = await cache.GetStringAsync(cacheKey, context.HttpContext.RequestAborted);
+                            if (!string.IsNullOrWhiteSpace(jwt))
+                            {
+                                await cache.RemoveAsync(cacheKey, context.HttpContext.RequestAborted);
+                                context.Token = jwt;
+                            }
+                        }
+                        return;
+                    }
+
+                    context.Token = tokenOrTicket;
+                }
+            };
+        });
+
+        return services;
+    }
+}

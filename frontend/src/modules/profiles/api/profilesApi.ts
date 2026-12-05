@@ -4,7 +4,7 @@ import type { Photo, UserActivity, UserProfile } from '../types';
 
 export const profilesApi = {
   get: async (username: string) => {
-    const res = await agent.get<ApiResponse<UserProfile>>(`/profiles/${username}`);
+    const res = await agent.get<ApiResponse<UserProfile>>(`/profiles/${encodeURIComponent(username)}`);
     return res.data.data;
   },
   edit: async (payload: { displayName: string; bio?: string }) => {
@@ -13,7 +13,7 @@ export const profilesApi = {
   },
   activities: async (username: string, predicate: 'future' | 'past' | 'hosting') => {
     const res = await agent.get<ApiResponse<UserActivity[]>>(
-      `/profiles/${username}/activities`,
+      `/profiles/${encodeURIComponent(username)}/activities`,
       { params: { predicate } }
     );
     return res.data.data;
@@ -27,20 +27,26 @@ export const profilesApi = {
     return res.data.data;
   },
   deletePhoto: async (photoId: string) => {
-    const res = await agent.delete<ApiResponse<string>>(`/profiles/${encodeURIComponent(photoId)}/photos`);
+    const res = await agent.delete<ApiResponse<string>>('/profiles/photos', {
+      params: { photoId },
+    });
     return res.data;
   },
   setMainPhoto: async (photoId: string) => {
-    const res = await agent.put<ApiResponse<string>>(`/profiles/${encodeURIComponent(photoId)}/setMain`);
+    const res = await agent.put<ApiResponse<string>>('/profiles/photos/set-main', null, {
+      params: { photoId },
+    });
     return res.data.data;
   },
   followToggle: async (username: string) => {
-    const res = await agent.post<ApiResponse<boolean>>(`/profiles/${username}/follow`);
+    const res = await agent.post<ApiResponse<string>>(
+      `/profiles/${encodeURIComponent(username)}/follow`
+    );
     return res.data.data;
   },
   followList: async (username: string, predicate: 'followers' | 'followings') => {
     const res = await agent.get<ApiResponse<UserProfile[]>>(
-      `/profiles/${username}/follow-list`,
+      `/profiles/${encodeURIComponent(username)}/follow-list`,
       { params: { predicate } }
     );
     return res.data.data;

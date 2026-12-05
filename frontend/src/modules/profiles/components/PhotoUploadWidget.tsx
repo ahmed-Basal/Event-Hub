@@ -33,12 +33,15 @@ export default function PhotoUploadWidget({ onUpload, uploading }: PhotoUploadWi
     onDrop,
     accept: { 'image/*': [] },
     maxFiles: 1,
+    maxSize: 5 * 1024 * 1024,
   });
 
   const handleCropAndUpload = () => {
     const cropper = cropperRef.current?.cropper;
     if (!cropper) return;
-    cropper.getCroppedCanvas().toBlob((blob) => {
+    const canvas = cropper.getCroppedCanvas();
+    if (!canvas) return;
+    canvas.toBlob((blob) => {
       if (blob) onUpload(blob);
     }, 'image/jpeg');
   };

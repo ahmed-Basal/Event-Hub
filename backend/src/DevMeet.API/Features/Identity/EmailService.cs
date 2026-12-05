@@ -34,17 +34,20 @@ public sealed class EmailService(
         if (string.IsNullOrWhiteSpace(toEmail))
             return;
 
+        var sanitizedSubject = subject.Replace("\r", " ").Replace("\n", " ").Trim();
+
         if (string.IsNullOrWhiteSpace(_settings.ApiKey))
         {
-            logger.LogDebug("[DEV EMAIL] To: {To} | Subject: {Subject} (Resend API key not configured; delivery skipped)", toEmail, subject);
+            logger.LogDebug("[DEV EMAIL] To: {To} | Subject: {Subject} (Resend API key not configured; delivery skipped)", toEmail, sanitizedSubject);
             return;
         }
 
         var client = httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ApiKey);
         var response = await client.PostAsJsonAsync(
             "https://api.resend.com/emails",
-            new { from = _settings.FromEmail, to = new[] { toEmail }, subject, html = htmlBody },
+            new { from = _settings.FromEmail, to = new[] { toEmail }, subject = sanitizedSubject, html = htmlBody },
             ct);
 
         if (!response.IsSuccessStatusCode)

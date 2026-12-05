@@ -4,7 +4,7 @@ import LoginForm from '@modules/identity/components/LoginForm';
 import { tokens } from '@/theme/tokens';
 
 export const metadata: Metadata = {
-  title: 'Sign In | DevMeet',
+  title: 'Sign In',
   description: 'Sign in to your DevMeet account.',
 };
 

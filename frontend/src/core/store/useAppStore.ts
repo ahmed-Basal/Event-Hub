@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { User } from '@modules/identity/types';
+import type { AuthUser } from '@/core/auth/types';
 
 export interface ActivityFilterState {
   pageNumber: number;
@@ -33,10 +33,10 @@ const DEFAULT_FILTERS: ActivityFilterState = {
 };
 
 interface AppStoreState {
-  user: User | null;
+  user: AuthUser | null;
   bookmarks: string[];
   filters: ActivityFilterState;
-  setUser: (user: User | null) => void;
+  setUser: (user: AuthUser | null) => void;
   clearUser: () => void;
   toggleBookmark: (activityId: string) => void;
   setFilter: <K extends keyof ActivityFilterState>(key: K, value: ActivityFilterState[K]) => void;

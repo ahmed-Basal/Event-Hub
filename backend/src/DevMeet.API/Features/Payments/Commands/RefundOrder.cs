@@ -60,16 +60,27 @@ public sealed class RefundOrderEndpoint(
 
         order.MarkRefunded();
         var (activity, promotedUserId) = await TicketFulfillment.ApplyRefundedOrderToActivityAsync(db, order, ct);
-        await db.SaveChangesAsync(ct);
-
-        await TicketFulfillment.SendRefundedOrderSideEffectsAsync(
-            order, activity, promotedUserId, notifications, waitlistNotifier, ct);
-        await auditLogger.LogAsync(
+        auditLogger.Stage(
             "OrderRefunded",
             "TicketOrder",
             order.Id,
-            new { order.ActivityId, order.UserId, order.Amount, order.Currency },
-            ct);
+            new { order.ActivityId, order.UserId, order.Amount, order.Currency });
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await Send.ResponseAsync(
+                ApiResponse<string>.Fail(HttpStatusCode.Conflict, "Order state changed concurrently. Please refresh and retry."),
+                409,
+                ct);
+            return;
+        }
+
+        await TicketFulfillment.SendRefundedOrderSideEffectsAsync(
+            order, activity, promotedUserId, notifications, waitlistNotifier, ct);
 
         await outputCache.EvictByTagAsync("activities", ct);
         await Send.OkAsync(ApiResponse<string>.Ok("Order refunded."), ct);

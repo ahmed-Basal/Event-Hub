@@ -15,7 +15,11 @@ public sealed class EditProfileRequest
 
 public sealed class EditProfileValidator : Validator<EditProfileRequest>
 {
-    public EditProfileValidator() => RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
+    public EditProfileValidator()
+    {
+        RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Bio).MaximumLength(1000);
+    }
 }
 
 public sealed class EditProfileEndpoint(AppDbContext db, ICurrentUser currentUser)

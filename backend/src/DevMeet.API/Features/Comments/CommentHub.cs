@@ -3,6 +3,7 @@ using DevMeet.API.Features.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace DevMeet.API.Features.Comments;
 
@@ -20,26 +21,66 @@ public sealed record CreateCommentRequest(string ActivityId, string Body);
 [Authorize]
 public sealed class CommentHub(
     AppDbContext db,
-    INotificationService notifications) : Hub
+    INotificationService notifications,
+    IMemoryCache? memoryCache = null) : Hub
 {
+    private const string ActivityIdItemKey = "CanonicalActivityId";
+
     public async Task SendComment(CreateCommentRequest request)
     {
+        if (request is null || string.IsNullOrWhiteSpace(request.Body))
+            throw new HubException("Comment body cannot be empty.");
+
+        var body = request.Body.Trim();
+        if (body.Length > 2000)
+            throw new HubException("Comment body must not exceed 2000 characters.");
+
         var userId = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier)
             ?? Context.User?.FindFirstValue("sub");
 
-        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(request.Body))
-            return;
+        if (string.IsNullOrWhiteSpace(userId))
+            throw new HubException("Unauthorized.");
+
+        var canonicalActivityId = Context.Items.TryGetValue(ActivityIdItemKey, out var itemVal)
+            ? itemVal as string
+            : null;
+
+        if (string.IsNullOrWhiteSpace(canonicalActivityId))
+            throw new HubException("Not connected to a valid activity group.");
+
+        if (!string.IsNullOrWhiteSpace(request.ActivityId) &&
+            !string.Equals(request.ActivityId, canonicalActivityId, StringComparison.Ordinal))
+        {
+            var matched = await db.Activities.AsNoTracking()
+                .AnyAsync(a => a.Id == canonicalActivityId && (a.Id == request.ActivityId || a.Slug == request.ActivityId), Context.ConnectionAborted);
+            if (!matched)
+                throw new HubException("Cannot post comment to a different activity.");
+        }
+
+        if (memoryCache is not null)
+        {
+            var rateKey = $"comment-rate:{userId}";
+            var count = memoryCache.GetOrCreate(rateKey, entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
+                return 0;
+            });
+            if (count >= 15)
+                throw new HubException("Rate limit exceeded. Please wait before posting more comments.");
+            memoryCache.Set(rateKey, count + 1, TimeSpan.FromMinutes(1));
+        }
 
         var user = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
             .Select(u => new { u.Id, u.UserName, u.DisplayName, u.Picture })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(Context.ConnectionAborted);
 
-        if (user is null) return;
+        if (user is null)
+            throw new HubException("User profile not found.");
 
-        var comment = Comment.Create(request.ActivityId, userId, request.Body);
+        var comment = Comment.Create(canonicalActivityId, userId, body);
         db.Comments.Add(comment);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(Context.ConnectionAborted);
 
         var dto = new CommentDto(
             comment.Id,
@@ -50,17 +91,17 @@ public sealed class CommentHub(
             user.DisplayName,
             user.Picture);
 
-        await Clients.Group(request.ActivityId).SendAsync("ReceiveComment", dto);
+        await Clients.Group(canonicalActivityId).SendAsync("ReceiveComment", dto, Context.ConnectionAborted);
 
         var activityInfo = await db.Activities.AsNoTracking()
-            .Where(a => a.Id == request.ActivityId)
+            .Where(a => a.Id == canonicalActivityId)
             .Select(a => new
             {
                 a.Id,
                 a.Title,
                 HostId = a.Attendees.Where(att => att.IsHost).Select(att => att.UserId).FirstOrDefault()
             })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(Context.ConnectionAborted);
 
         if (activityInfo?.HostId is not null && activityInfo.HostId != userId)
         {
@@ -69,26 +110,39 @@ public sealed class CommentHub(
                 NotificationType.NewComment,
                 $"{user.DisplayName} commented on '{activityInfo.Title}'.",
                 userId,
-                $"/activities/{activityInfo.Id}");
+                $"/activities/{activityInfo.Id}",
+                Context.ConnectionAborted);
         }
     }
 
     public override async Task OnConnectedAsync()
     {
         var httpContext = Context.GetHttpContext();
-        var activityId = httpContext?.Request.Query["activityId"].ToString();
+        var rawActivityId = httpContext?.Request.Query["activityId"].ToString();
 
-        if (string.IsNullOrWhiteSpace(activityId))
+        if (string.IsNullOrWhiteSpace(rawActivityId))
         {
             throw new HubException("No activityId supplied in query string.");
         }
 
-        await Groups.AddToGroupAsync(Context.ConnectionId, activityId);
+        var canonicalActivityId = await db.Activities.AsNoTracking()
+            .Where(a => a.Id == rawActivityId || a.Slug == rawActivityId)
+            .Select(a => a.Id)
+            .FirstOrDefaultAsync(Context.ConnectionAborted);
+
+        if (string.IsNullOrWhiteSpace(canonicalActivityId))
+        {
+            throw new HubException("Activity not found.");
+        }
+
+        Context.Items[ActivityIdItemKey] = canonicalActivityId;
+        await Groups.AddToGroupAsync(Context.ConnectionId, canonicalActivityId, Context.ConnectionAborted);
 
         var comments = await db.Comments.AsNoTracking()
-            .Where(c => c.ActivityId == activityId)
+            .Where(c => c.ActivityId == canonicalActivityId)
             .OrderByDescending(c => c.CreatedAt)
-            .ToListAsync();
+            .Take(50)
+            .ToListAsync(Context.ConnectionAborted);
 
         var userIds = comments.Select(c => c.UserId).Distinct().ToList();
         var users = userIds.Count == 0
@@ -96,7 +150,7 @@ public sealed class CommentHub(
             : await db.Users.AsNoTracking()
                 .Where(u => userIds.Contains(u.Id))
                 .Select(u => new { u.Id, u.UserName, u.DisplayName, u.Picture })
-                .ToDictionaryAsync(u => u.Id, u => (u.UserName, u.DisplayName, u.Picture));
+                .ToDictionaryAsync(u => u.Id, u => (u.UserName, u.DisplayName, u.Picture), Context.ConnectionAborted);
 
         var dtos = comments.Select(c =>
         {
@@ -111,7 +165,7 @@ public sealed class CommentHub(
                 u.Picture);
         }).ToList();
 
-        await Clients.Caller.SendAsync("LoadComments", dtos);
+        await Clients.Caller.SendAsync("LoadComments", dtos, Context.ConnectionAborted);
         await base.OnConnectedAsync();
     }
 }

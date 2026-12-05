@@ -9,10 +9,13 @@ import type { NotificationItem, NotificationsEnvelope } from '../types';
 
 export const NOTIFICATIONS_KEY = ['notifications'] as const;
 
+const MAX_RETRIES = 5;
+
 export function useNotifications(enabled: boolean) {
   const queryClient = useQueryClient();
   const eventSourceRef = useRef<EventSource | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryCountRef = useRef(0);
 
   const query = useQuery<NotificationsEnvelope>({
     queryKey: NOTIFICATIONS_KEY,
@@ -25,9 +28,31 @@ export function useNotifications(enabled: boolean) {
     if (!enabled) return;
 
     let cancelled = false;
+    retryCountRef.current = 0;
+
+    const clearPendingReconnect = () => {
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (cancelled || retryCountRef.current >= MAX_RETRIES) return;
+      clearPendingReconnect();
+      const delay = Math.min(32_000, 4000 * 2 ** retryCountRef.current);
+      retryCountRef.current += 1;
+      reconnectTimerRef.current = setTimeout(connectSse, delay);
+    };
 
     const connectSse = async () => {
       if (cancelled) return;
+      clearPendingReconnect();
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
+      }
+
       try {
         const ticket = await notificationsApi.createTicket();
         if (cancelled) return;
@@ -35,6 +60,10 @@ export function useNotifications(enabled: boolean) {
         const streamUrl = `${API_URL}/notifications/stream?ticket=${encodeURIComponent(ticket)}`;
         const es = new EventSource(streamUrl, { withCredentials: true });
         eventSourceRef.current = es;
+
+        es.addEventListener('connected', () => {
+          retryCountRef.current = 0;
+        });
 
         es.addEventListener('notification', (event) => {
           try {
@@ -55,15 +84,17 @@ export function useNotifications(enabled: boolean) {
 
         es.onerror = () => {
           es.close();
-          eventSourceRef.current = null;
-          if (!cancelled) {
-            reconnectTimerRef.current = setTimeout(connectSse, 4000);
+          if (eventSourceRef.current === es) {
+            eventSourceRef.current = null;
           }
+          scheduleReconnect();
         };
-      } catch {
-        if (!cancelled) {
-          reconnectTimerRef.current = setTimeout(connectSse, 8000);
+      } catch (err: unknown) {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 401 || status === 403) {
+          return;
         }
+        scheduleReconnect();
       }
     };
 
@@ -71,7 +102,7 @@ export function useNotifications(enabled: boolean) {
 
     return () => {
       cancelled = true;
-      if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
+      clearPendingReconnect();
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;

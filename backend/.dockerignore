@@ -7,4 +7,10 @@ tests/
 **/.vscode
 **/.env
 **/.env.*
+**/appsettings.Development.json
+**/appsettings.*.local.json
+*.pfx
+*.pem
+*.key
+*.db*
 *.md

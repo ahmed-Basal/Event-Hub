@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Box, Button, CircularProgress, Paper, Typography } from '@mui/material';
@@ -17,13 +17,11 @@ function PaymentSuccessContent() {
   const orderId = params.get('orderId');
   const isSandbox = params.get('sandbox') === 'true';
   const [status, setStatus] = useState<'processing' | 'paid' | 'pending' | 'failed'>(
-    orderId ? 'processing' : 'paid'
+    orderId ? 'processing' : 'failed'
   );
-  const ran = useRef(false);
 
   useEffect(() => {
-    if (!orderId || ran.current) return;
-    ran.current = true;
+    if (!orderId) return;
 
     let cancelled = false;
 

@@ -7,7 +7,9 @@ import {
   getKeycloakConfig,
   getPublicOrigin,
   PKCE_COOKIE_NAME,
+  sanitizeReturnTo,
   setSessionCookie,
+  verifyCsrfOrigin,
 } from '@/core/auth/bffSession';
 import { loginSchema } from '@modules/identity/schemas/authSchemas';
 
@@ -15,8 +17,7 @@ export async function GET(request: NextRequest) {
   const { publicIssuer, clientId } = getKeycloakConfig();
   const { codeVerifier, state, codeChallenge } = generatePkcePair();
 
-  const returnTo = request.nextUrl.searchParams.get('returnTo') || '/activities';
-  const safeReturnTo = returnTo.startsWith('/') ? returnTo : '/activities';
+  const safeReturnTo = sanitizeReturnTo(request.nextUrl.searchParams.get('returnTo'));
   const origin = getPublicOrigin(request);
   const redirectUri = `${origin}/api/auth/callback`;
 
@@ -35,17 +36,20 @@ export async function GET(request: NextRequest) {
     encryptPayload({ codeVerifier, state, returnTo: safeReturnTo }),
     {
       httpOnly: true,
-      secure: origin.startsWith('https://'),
+      secure: process.env.NODE_ENV === 'production' || origin.startsWith('https://'),
       sameSite: 'lax',
       path: '/',
       maxAge: 300,
     }
   );
-
+  response.headers.set('Cache-Control', 'no-store, private');
   return response;
 }
 
 export async function POST(request: NextRequest) {
+  if (!verifyCsrfOrigin(request)) {
+    return NextResponse.json({ message: 'Forbidden: invalid request origin.' }, { status: 403 });
+  }
   let rawBody: unknown;
   try {
     rawBody = await request.json();
@@ -83,6 +87,7 @@ export async function POST(request: NextRequest) {
 
   const session = await createSessionWithBackendSync(grantResult.tokens);
   const response = NextResponse.json({ user: session.user }, { status: 200 });
+  response.headers.set('Cache-Control', 'no-store, private');
   setSessionCookie(response, session, getPublicOrigin(request));
   return response;
 }

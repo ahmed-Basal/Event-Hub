@@ -40,24 +40,31 @@ public interface INotificationService
 
 public sealed class SseNotificationBroker(
     IConnectionMultiplexer? redis = null,
-    ILogger<SseNotificationBroker>? logger = null)
+    ILogger<SseNotificationBroker>? logger = null) : IDisposable
 {
     private sealed record SseTicket(string UserId, DateTimeOffset ExpiresAt);
 
     private static readonly TimeSpan TicketLifetime = TimeSpan.FromSeconds(30);
+    private const int MaxSubscriptionsPerUser = 10;
+    private const int MaxInMemoryTickets = 10_000;
     private const string TicketPrefix = "devmeet:sse:ticket:";
     private const string ChannelPrefix = "devmeet:sse:user:";
 
     private readonly ConcurrentDictionary<string, SseTicket> _tickets = new();
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<Guid, Channel<NotificationDto>>> _subscribers = new();
+    private readonly Dictionary<string, Dictionary<Guid, Channel<NotificationDto>>> _subscribers = new();
+    private readonly object _subLock = new();
     private int _redisSubscribed;
 
     public string CreateTicket(string userId)
     {
-        foreach (var kvp in _tickets)
+        if (_tickets.Count > MaxInMemoryTickets / 2)
         {
-            if (kvp.Value.ExpiresAt < DateTimeOffset.UtcNow)
-                _tickets.TryRemove(kvp.Key, out _);
+            var now = DateTimeOffset.UtcNow;
+            foreach (var kvp in _tickets)
+            {
+                if (kvp.Value.ExpiresAt < now)
+                    _tickets.TryRemove(kvp.Key, out _);
+            }
         }
 
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
@@ -79,9 +86,16 @@ public sealed class SseNotificationBroker(
 
         if (redis is { IsConnected: true })
         {
-            var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-            await redis.GetDatabase().StringSetAsync($"{TicketPrefix}{token}", userId, TicketLifetime);
-            return token;
+            try
+            {
+                var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+                await redis.GetDatabase().StringSetAsync($"{TicketPrefix}{token}", userId, TicketLifetime);
+                return token;
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning(ex, "Redis SSE ticket creation failed; falling back to in-memory ticket store.");
+            }
         }
 
         return CreateTicket(userId);
@@ -96,8 +110,16 @@ public sealed class SseNotificationBroker(
 
         if (redis is { IsConnected: true })
         {
-            var value = await redis.GetDatabase().StringGetDeleteAsync($"{TicketPrefix}{ticket}");
-            return value.HasValue ? value.ToString() : null;
+            try
+            {
+                var value = await redis.GetDatabase().StringGetDeleteAsync($"{TicketPrefix}{ticket}");
+                if (value.HasValue)
+                    return value.ToString();
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning(ex, "Redis SSE ticket redemption failed; checking in-memory ticket store.");
+            }
         }
 
         return RedeemTicket(ticket);
@@ -117,8 +139,25 @@ public sealed class SseNotificationBroker(
             SingleWriter = false
         });
 
-        var userSubs = _subscribers.GetOrAdd(userId, _ => new ConcurrentDictionary<Guid, Channel<NotificationDto>>());
-        userSubs[subscriptionId] = channel;
+        lock (_subLock)
+        {
+            if (!_subscribers.TryGetValue(userId, out var userSubs))
+            {
+                userSubs = new Dictionary<Guid, Channel<NotificationDto>>();
+                _subscribers[userId] = userSubs;
+            }
+
+            if (userSubs.Count >= MaxSubscriptionsPerUser)
+            {
+                var oldestKey = userSubs.Keys.First();
+                if (userSubs.Remove(oldestKey, out var oldestChannel))
+                {
+                    oldestChannel.Writer.TryComplete();
+                }
+            }
+
+            userSubs[subscriptionId] = channel;
+        }
 
         try
         {
@@ -130,10 +169,14 @@ public sealed class SseNotificationBroker(
         }
         finally
         {
-            if (_subscribers.TryGetValue(userId, out var subs))
+            lock (_subLock)
             {
-                subs.TryRemove(subscriptionId, out _);
-                if (subs.IsEmpty) _subscribers.TryRemove(userId, out _);
+                if (_subscribers.TryGetValue(userId, out var subs))
+                {
+                    subs.Remove(subscriptionId);
+                    if (subs.Count == 0)
+                        _subscribers.Remove(userId);
+                }
             }
             channel.Writer.TryComplete();
         }
@@ -145,10 +188,17 @@ public sealed class SseNotificationBroker(
 
         if (redis is { IsConnected: true })
         {
-            EnsureRedisSubscription();
-            var json = JsonSerializer.Serialize(notification);
-            await redis.GetSubscriber().PublishAsync(RedisChannel.Literal($"{ChannelPrefix}{userId}"), json);
-            return;
+            try
+            {
+                EnsureRedisSubscription();
+                var json = JsonSerializer.Serialize(notification);
+                await redis.GetSubscriber().PublishAsync(RedisChannel.Literal($"{ChannelPrefix}{userId}"), json);
+                return;
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning(ex, "Redis SSE publish failed for user {UserId}; delivering locally.", userId);
+            }
         }
 
         DeliverLocally(userId, notification);
@@ -156,11 +206,16 @@ public sealed class SseNotificationBroker(
 
     private void DeliverLocally(string userId, NotificationDto notification)
     {
-        if (_subscribers.TryGetValue(userId, out var userSubs))
+        List<Channel<NotificationDto>>? targets = null;
+        lock (_subLock)
         {
-            foreach (var channel in userSubs.Values)
-                channel.Writer.TryWrite(notification);
+            if (_subscribers.TryGetValue(userId, out var userSubs) && userSubs.Count > 0)
+                targets = [.. userSubs.Values];
         }
+
+        if (targets is null) return;
+        foreach (var channel in targets)
+            channel.Writer.TryWrite(notification);
     }
 
     private void EnsureRedisSubscription()
@@ -200,11 +255,27 @@ public sealed class SseNotificationBroker(
             logger?.LogWarning(ex, "Failed to subscribe to Redis SSE pattern channel.");
         }
     }
+
+    public void Dispose()
+    {
+        if (redis is not null && Interlocked.Exchange(ref _redisSubscribed, 0) == 1)
+        {
+            try
+            {
+                redis.GetSubscriber().Unsubscribe(RedisChannel.Pattern($"{ChannelPrefix}*"));
+            }
+            catch
+            {
+                // Ignore teardown errors
+            }
+        }
+    }
 }
 
 public sealed class NotificationService(
     AppDbContext db,
-    SseNotificationBroker broker) : INotificationService
+    SseNotificationBroker broker,
+    ILogger<NotificationService>? logger = null) : INotificationService
 {
     public Task SendAsync(
         string recipientId,
@@ -250,7 +321,14 @@ public sealed class NotificationService(
                 actor?.DisplayName,
                 actor?.Picture);
 
-            await broker.PublishAsync(entity.RecipientId, dto, ct);
+            try
+            {
+                await broker.PublishAsync(entity.RecipientId, dto, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger?.LogWarning(ex, "Real-time SSE publish failed for notification {NotificationId}.", entity.Id);
+            }
         }
     }
 }

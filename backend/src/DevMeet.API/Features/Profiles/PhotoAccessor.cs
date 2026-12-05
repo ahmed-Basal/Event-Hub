@@ -46,14 +46,29 @@ public static class PhotoValidation
         if (string.IsNullOrWhiteSpace(ext) || !AllowedExtensions.Contains(ext))
             return (false, "Only JPEG, PNG, and WebP images are supported.");
 
-        if (!string.IsNullOrWhiteSpace(file.ContentType) && !AllowedContentTypes.Contains(file.ContentType))
+        if (string.IsNullOrWhiteSpace(file.ContentType) || !AllowedContentTypes.Contains(file.ContentType))
             return (false, "Invalid image content type.");
 
         using var stream = file.OpenReadStream();
         Span<byte> header = stackalloc byte[12];
-        var bytesRead = stream.Read(header);
+        var bytesRead = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
         if (!HasValidImageSignature(header[..bytesRead]))
             return (false, "File content does not match a valid JPEG, PNG, or WebP image.");
+
+        var isJpeg = bytesRead >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
+        var isPng = bytesRead >= 8 && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47;
+        var isWebp = bytesRead >= 12 && header[0] == 0x52 && header[1] == 0x49 && header[8] == 0x57 && header[9] == 0x45;
+
+        var extMatches = (ext.ToLowerInvariant(), isJpeg, isPng, isWebp) switch
+        {
+            (".jpg" or ".jpeg", true, _, _) => true,
+            (".png", _, true, _) => true,
+            (".webp", _, _, true) => true,
+            _ => false
+        };
+
+        if (!extMatches)
+            return (false, "File extension does not match image content.");
 
         return (true, null);
     }
@@ -102,9 +117,13 @@ public sealed class PhotoAccessor : IPhotoAccessor
             return null;
         }
 
+        var safeFileName = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(safeFileName))
+            safeFileName = "upload.jpg";
+
         var uploadParams = new ImageUploadParams
         {
-            File = new FileDescription(fileName, fileStream),
+            File = new FileDescription(safeFileName, fileStream),
             Transformation = new Transformation().Height(500).Width(500).Crop("fill"),
             Folder = "devmeet"
         };

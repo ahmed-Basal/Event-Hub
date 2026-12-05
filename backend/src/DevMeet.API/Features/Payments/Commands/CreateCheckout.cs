@@ -18,9 +18,12 @@ public sealed class CreateCheckoutEndpoint(
     AppDbContext db,
     IPaymentService paymentService,
     ICurrentUser currentUser,
-    IConfiguration config)
+    IConfiguration config,
+    DevMeetMetrics? metrics = null)
     : Endpoint<CreateCheckoutRequest, ApiResponse<CheckoutSessionResult>>
 {
+    private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
+
     public override void Configure()
     {
         Post("/api/payments/checkout/{activityId}");
@@ -29,9 +32,18 @@ public sealed class CreateCheckoutEndpoint(
     public override async Task HandleAsync(CreateCheckoutRequest req, CancellationToken ct)
     {
         var userId = currentUser.UserId;
-        var idempotencyKey = HttpContext.Request.Headers["Idempotency-Key"].FirstOrDefault();
-        var scopeKey = !string.IsNullOrWhiteSpace(idempotencyKey)
-            ? $"checkout:{userId}:{req.ActivityId}:{idempotencyKey.Trim()}"
+        var rawIdempotencyKey = HttpContext.Request.Headers["Idempotency-Key"].FirstOrDefault()?.Trim();
+        if (rawIdempotencyKey is { Length: > 128 })
+        {
+            await Send.ResponseAsync(
+                ApiResponse<CheckoutSessionResult>.Fail(HttpStatusCode.BadRequest, "Idempotency-Key header must not exceed 128 characters."),
+                400,
+                ct);
+            return;
+        }
+
+        var scopeKey = !string.IsNullOrWhiteSpace(rawIdempotencyKey)
+            ? $"checkout:{userId}:{req.ActivityId}:{rawIdempotencyKey}"
             : null;
 
         if (scopeKey is not null)
@@ -119,6 +131,18 @@ public sealed class CreateCheckoutEndpoint(
                 return;
             }
 
+            var hasActivePending = await db.TicketOrders.AsNoTracking()
+                .AnyAsync(o =>
+                    o.ActivityId == activity.Id &&
+                    o.UserId == userId &&
+                    o.Status == PaymentStatus.Pending &&
+                    o.CreatedAt > cutoff, ct);
+            if (hasActivePending)
+            {
+                failure = (true, "You already have an active pending checkout for this activity.", 409);
+                return;
+            }
+
             order = TicketOrder.Create(activity.Id, userId, activity.Price, activity.Currency);
             db.TicketOrders.Add(order);
             await db.SaveChangesAsync(ct);
@@ -155,6 +179,7 @@ public sealed class CreateCheckoutEndpoint(
         }
 
         order.AttachStripeSession(session.SessionId);
+        metrics?.RecordTicketOrderCreated(order.Currency);
 
         var response = ApiResponse<CheckoutSessionResult>.Ok(session);
         if (scopeKey is not null)
@@ -162,7 +187,7 @@ public sealed class CreateCheckoutEndpoint(
             db.IdempotencyRecords.Add(IdempotencyRecord.Create(
                 scopeKey,
                 200,
-                JsonSerializer.Serialize(response),
+                JsonSerializer.Serialize(response, WebJsonOptions),
                 TimeSpan.FromHours(24)));
         }
 

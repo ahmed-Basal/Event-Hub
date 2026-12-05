@@ -7,7 +7,8 @@ import {
   HubConnectionState,
   LogLevel,
 } from '@microsoft/signalr';
-import { getStoredUser, HUB_URL } from '@/core/api/client';
+import { agent, HUB_URL } from '@/core/api/client';
+import type { ApiResponse } from '@/core/api/types';
 import type { ChatComment } from '../types';
 
 export function useComments(activityId: string, enabled: boolean) {
@@ -17,18 +18,19 @@ export function useComments(activityId: string, enabled: boolean) {
   const connectionRef = useRef<HubConnection | null>(null);
 
   useEffect(() => {
+    setComments([]);
+    setIsConnected(false);
+
     if (!activityId || !enabled) return;
+
+    let disposed = false;
 
     const connection = new HubConnectionBuilder()
       .withUrl(`${HUB_URL}?activityId=${encodeURIComponent(activityId)}`, {
         accessTokenFactory: async () => {
-          const current = getStoredUser();
-          if (current?.token) return current.token;
           try {
-            const res = await fetch('/api/auth/token', { credentials: 'include' });
-            if (!res.ok) return '';
-            const data = (await res.json()) as { accessToken?: string | null };
-            return data.accessToken ?? '';
+            const res = await agent.post<ApiResponse<{ ticket: string }>>('/comments/ticket');
+            return res.data.data?.ticket ?? '';
           } catch {
             return '';
           }
@@ -40,31 +42,46 @@ export function useComments(activityId: string, enabled: boolean) {
       .build();
 
     connection.on('LoadComments', (loaded: ChatComment[]) => {
-      setComments(loaded);
+      if (!disposed) setComments(loaded);
     });
 
     connection.on('ReceiveComment', (comment: ChatComment) => {
+      if (disposed) return;
       setComments((prev) => {
         if (prev.some((c) => c.id === comment.id)) return prev;
         return [comment, ...prev];
       });
     });
 
-    connection.onreconnected(() => setIsConnected(true));
-    connection.onclose(() => setIsConnected(false));
+    connection.onreconnecting(() => {
+      if (!disposed) setIsConnected(false);
+    });
+    connection.onreconnected(() => {
+      if (!disposed) setIsConnected(true);
+    });
+    connection.onclose(() => {
+      if (!disposed) setIsConnected(false);
+    });
 
     connection
       .start()
-      .then(() => setIsConnected(true))
-      .catch(() => setIsConnected(false));
+      .then(() => {
+        if (disposed) {
+          connection.stop().catch(() => {});
+          return;
+        }
+        setIsConnected(true);
+      })
+      .catch(() => {
+        if (!disposed) setIsConnected(false);
+      });
 
     connectionRef.current = connection;
 
     return () => {
+      disposed = true;
       connectionRef.current = null;
-      if (connection.state !== HubConnectionState.Disconnected) {
-        connection.stop().catch(() => {});
-      }
+      connection.stop().catch(() => {});
     };
   }, [activityId, enabled]);
 

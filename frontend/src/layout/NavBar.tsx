@@ -117,14 +117,16 @@ export default function NavBar() {
                   Admin
                 </MenuItem>
               )}
-              <MenuItem
-                component={Link}
-                href="/errors"
-                selected={pathname === '/errors'}
-                onClick={() => setMobileNavEl(null)}
-              >
-                Errors
-              </MenuItem>
+              {process.env.NODE_ENV !== 'production' && (
+                <MenuItem
+                  component={Link}
+                  href="/errors"
+                  selected={pathname === '/errors'}
+                  onClick={() => setMobileNavEl(null)}
+                >
+                  Errors
+                </MenuItem>
+              )}
             </Menu>
 
             <Box
@@ -175,9 +177,11 @@ export default function NavBar() {
                   Admin
                 </Button>
               )}
-              <Button component={Link} href="/errors" sx={navLinkSx(pathname === '/errors')}>
-                Errors
-              </Button>
+              {process.env.NODE_ENV !== 'production' && (
+                <Button component={Link} href="/errors" sx={navLinkSx(pathname === '/errors')}>
+                  Errors
+                </Button>
+              )}
             </Box>
           </Box>
 

@@ -52,7 +52,15 @@ public sealed class AddPhotoEndpoint(
             user?.UpdatePicture(photo.Url);
         }
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            await photoAccessor.DeletePhotoAsync(uploadResult.PublicId, CancellationToken.None);
+            throw;
+        }
 
         await Send.OkAsync(ApiResponse<PhotoDto>.Ok(new PhotoDto(photo.Id, photo.Url, photo.IsMain)), ct);
     }

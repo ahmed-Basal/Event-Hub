@@ -14,6 +14,6 @@ export const metadata: Metadata = {
 
 export default async function ActivityDetailsPage({ params }: PageProps) {
   const { id } = await params;
-  const res = await serverFetch<Activity>(`/activities/${id}`);
+  const res = await serverFetch<Activity>(`/activities/${encodeURIComponent(id)}`);
   return <ActivityDetailsClient activityId={id} initialActivity={res?.data ?? null} />;
 }

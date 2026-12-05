@@ -27,8 +27,8 @@ public sealed class ExceptionMiddleware(ILogger<ExceptionMiddleware> logger, IHo
 
             var (statusCode, title, detail) = ex switch
             {
-                UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized", ex.Message),
-                KeyNotFoundException => (StatusCodes.Status404NotFound, "Not Found", ex.Message),
+                UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized", env.IsDevelopment() ? ex.Message : "Unauthorized."),
+                KeyNotFoundException => (StatusCodes.Status404NotFound, "Not Found", env.IsDevelopment() ? ex.Message : "Resource not found."),
                 ArgumentException => (StatusCodes.Status400BadRequest, "Bad Request", ex.Message),
                 DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Concurrency Conflict", "The resource was modified concurrently. Please retry."),
                 InvalidOperationException => (StatusCodes.Status409Conflict, "Conflict", ex.Message),
@@ -38,7 +38,7 @@ public sealed class ExceptionMiddleware(ILogger<ExceptionMiddleware> logger, IHo
             if (statusCode >= 500)
                 logger.LogError(ex, "Unhandled exception: [{Method}] {Path}", context.Request.Method, context.Request.Path.Value);
             else
-                logger.LogWarning("{Title}: [{Method}] {Path} | {ErrorMessage}", title, context.Request.Method, context.Request.Path.Value, ex.Message);
+                logger.LogWarning(ex, "{Title}: [{Method}] {Path} | {ErrorMessage}", title, context.Request.Method, context.Request.Path.Value, ex.Message);
 
             context.Response.ContentType = "application/problem+json";
             context.Response.StatusCode = statusCode;

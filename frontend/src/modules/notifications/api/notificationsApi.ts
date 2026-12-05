@@ -10,7 +10,7 @@ export const notificationsApi = {
     return res.data.data;
   },
   markRead: async (id: string) => {
-    const res = await agent.post<ApiResponse<string>>(`/notifications/${id}/read`);
+    const res = await agent.post<ApiResponse<string>>(`/notifications/${encodeURIComponent(id)}/read`);
     return res.data.data;
   },
   markAllRead: async () => {

@@ -58,6 +58,12 @@ export default function ActivityDashboardClient({ initialData }: Props) {
 
   const [searchInput, setSearchInput] = useState(filters.search);
 
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       if (searchInput.trim() !== filters.search) {
@@ -74,13 +80,13 @@ export default function ActivityDashboardClient({ initialData }: Props) {
     filters.category === 'all' &&
     filters.city === 'all' &&
     filters.pricing === 'all' &&
-    filters.sortBy === 'date' &&
+    filters.sortBy === 'hot' &&
     !filters.startDate &&
     !filters.search &&
     filters.viewMode === 'cards' &&
     !filters.savedOnly;
 
-  const { data, isLoading, isPlaceholderData } = useQuery({
+  const { data, isLoading, isError, isPlaceholderData, refetch } = useQuery({
     queryKey: ['activities', filters],
     queryFn: () =>
       activitiesApi.list({
@@ -227,7 +233,7 @@ export default function ActivityDashboardClient({ initialData }: Props) {
           <Chip
             clickable
             icon={<BookmarkIcon sx={{ fontSize: 16 }} />}
-            label={`Saved (${bookmarks.length})`}
+            label={`Saved (${mounted ? bookmarks.length : 0})`}
             onClick={() => setFilter('savedOnly', !filters.savedOnly)}
             sx={{
               bgcolor: filters.savedOnly ? tokens.teal : tokens.surface,
@@ -278,6 +284,18 @@ export default function ActivityDashboardClient({ initialData }: Props) {
                   </Grid>
                 ))}
               </Grid>
+            ) : isError ? (
+              <Paper sx={{ p: 6, textAlign: 'center', borderRadius: '18px' }}>
+                <Typography variant="h6" fontWeight={700} color="error" gutterBottom>
+                  Unable to load activities
+                </Typography>
+                <Typography variant="body2" color="text.secondary" mb={2.5}>
+                  Something went wrong while fetching events. Please try again.
+                </Typography>
+                <Button variant="contained" onClick={() => refetch()}>
+                  Retry
+                </Button>
+              </Paper>
             ) : activities.length === 0 ? (
               <Paper sx={{ p: 6, textAlign: 'center', borderRadius: '18px' }}>
                 <Typography variant="h6" fontWeight={700} gutterBottom>

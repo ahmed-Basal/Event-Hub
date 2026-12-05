@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DevMeet.API.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 
@@ -14,12 +15,16 @@ public interface IUserRoleCache
 
 public sealed class UserRoleCache(
     IDistributedCache cache,
-    AppDbContext db) : IUserRoleCache
+    AppDbContext db,
+    IHostEnvironment? env = null) : IUserRoleCache
 {
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(2);
 
     private static string Key(string userId) => $"user-roles:{userId}";
     private static string IdMapKey(string sub) => $"user-id-map:{sub}";
+
+    private bool AllowSeedUserMigrationFallback =>
+        env is not null && (env.IsDevelopment() || env.IsEnvironment("Docker") || env.IsEnvironment("Testing"));
 
     public async Task<string?> ResolveUserIdAsync(string sub, string? email, string? username, CancellationToken ct = default)
     {
@@ -31,22 +36,26 @@ public sealed class UserRoleCache(
         if (!string.IsNullOrEmpty(cachedId))
             return cachedId;
 
-        var normalizedEmail = email?.Trim().ToLowerInvariant();
-        var normalizedUsername = username?.Trim().ToLowerInvariant();
-
         var resolvedId = await db.Users.AsNoTracking()
             .Where(u => u.Id == sub)
             .Select(u => u.Id)
             .FirstOrDefaultAsync(ct);
 
-        if (resolvedId is null && (!string.IsNullOrEmpty(normalizedEmail) || !string.IsNullOrEmpty(normalizedUsername)))
+        // Only allow linking pre-seeded dev accounts in non-production environments.
+        if (resolvedId is null && AllowSeedUserMigrationFallback)
         {
-            resolvedId = await db.Users.AsNoTracking()
-                .Where(u =>
-                    (!string.IsNullOrEmpty(normalizedEmail) && u.Email.ToLower() == normalizedEmail) ||
-                    (!string.IsNullOrEmpty(normalizedUsername) && u.UserName.ToLower() == normalizedUsername))
-                .Select(u => u.Id)
-                .FirstOrDefaultAsync(ct);
+            var normalizedEmail = email?.Trim().ToLowerInvariant();
+            var normalizedUsername = username?.Trim().ToLowerInvariant();
+
+            if (!string.IsNullOrEmpty(normalizedEmail) || !string.IsNullOrEmpty(normalizedUsername))
+            {
+                resolvedId = await db.Users.AsNoTracking()
+                    .Where(u => SeedConstants.Users.AllIds.Contains(u.Id) &&
+                        ((!string.IsNullOrEmpty(normalizedEmail) && u.Email.ToLower() == normalizedEmail) ||
+                         (!string.IsNullOrEmpty(normalizedUsername) && u.UserName.ToLower() == normalizedUsername)))
+                    .Select(u => u.Id)
+                    .FirstOrDefaultAsync(ct);
+            }
         }
 
         if (!string.IsNullOrEmpty(resolvedId))
@@ -76,17 +85,20 @@ public sealed class UserRoleCache(
 
         var dbRoles = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => u.Roles)
+            .Select(u => EF.Property<List<string>>(u, "_roles"))
             .FirstOrDefaultAsync(ct);
 
-        var rolesToCache = dbRoles is { Count: > 0 } ? dbRoles.ToList() : [];
+        if (dbRoles is not { Count: > 0 })
+            return null;
+
+        var rolesToCache = dbRoles.ToList();
         await cache.SetStringAsync(
             key,
             JsonSerializer.Serialize(rolesToCache),
             new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = CacheTtl },
             ct);
 
-        return rolesToCache.Count > 0 ? rolesToCache : null;
+        return rolesToCache;
     }
 
     public Task InvalidateAsync(string userId, CancellationToken ct = default)

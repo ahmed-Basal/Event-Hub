@@ -2,6 +2,7 @@ using System.Net;
 using DevMeet.API.Shared;
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace DevMeet.API.Features.Identity.Queries;
 
@@ -14,7 +15,9 @@ public sealed record UserResponseDto(
 
 public sealed class GetCurrentUserEndpoint(
     ICurrentUser currentUser,
-    AppDbContext db)
+    AppDbContext db,
+    IHostEnvironment env,
+    IUserRoleCache roleCache)
     : EndpointWithoutRequest<ApiResponse<UserResponseDto>>
 {
     public override void Configure()
@@ -36,18 +39,33 @@ public sealed class GetCurrentUserEndpoint(
         var displayName = currentUser.DisplayName ?? username;
         var roles = currentUser.Roles;
 
-        var normalizedEmail = email.Trim().ToLowerInvariant();
-        var normalizedUsername = username.Trim().ToLowerInvariant();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
 
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
-            ?? await db.Users.FirstOrDefaultAsync(
-                u => u.Email.ToLower() == normalizedEmail || u.UserName.ToLower() == normalizedUsername,
+        if (user is null && (env.IsDevelopment() || env.IsEnvironment("Docker") || env.IsEnvironment("Testing")))
+        {
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            var normalizedUsername = username.Trim().ToLowerInvariant();
+            user = await db.Users.FirstOrDefaultAsync(
+                u => SeedConstants.Users.AllIds.Contains(u.Id) &&
+                     (u.Email.ToLower() == normalizedEmail || u.UserName.ToLower() == normalizedUsername),
                 ct);
+        }
+
         if (user is null)
         {
             user = AppUser.Create(userId, username, email, displayName, roles: roles);
             db.Users.Add(user);
-            await db.SaveChangesAsync(ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
+            {
+                db.ChangeTracker.Clear();
+                user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+                if (user is null) throw;
+            }
+            await roleCache.InvalidateAsync(user.Id, ct);
         }
         else
         {

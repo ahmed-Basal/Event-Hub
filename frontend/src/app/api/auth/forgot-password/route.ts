@@ -4,6 +4,7 @@ import {
   getKeycloakAdminToken,
   getKeycloakConfig,
   getPublicOrigin,
+  verifyCsrfOrigin,
 } from '@/core/auth/bffSession';
 import { forgotPasswordSchema } from '@modules/identity/schemas/authSchemas';
 
@@ -11,6 +12,9 @@ const SAFE_CONFIRMATION_MESSAGE =
   'If an account exists for that email, a password reset link has been sent.';
 
 export async function POST(request: NextRequest) {
+  if (!verifyCsrfOrigin(request)) {
+    return NextResponse.json({ message: 'Forbidden: invalid request origin.' }, { status: 403 });
+  }
   let rawBody: unknown;
   try {
     rawBody = await request.json();
@@ -27,12 +31,10 @@ export async function POST(request: NextRequest) {
   }
 
   const email = parsed.data.email.toLowerCase();
-  const { publicIssuer, clientId } = getKeycloakConfig();
+  const { clientId } = getKeycloakConfig();
   const { baseUrl, realm } = getKeycloakAdminConfig();
   const origin = getPublicOrigin(request);
-  const fallbackResetUrl = `${publicIssuer}/login-actions/reset-credentials?client_id=${encodeURIComponent(clientId)}`;
 
-  let emailSent = false;
   const adminToken = await getKeycloakAdminToken();
 
   if (adminToken) {
@@ -51,7 +53,7 @@ export async function POST(request: NextRequest) {
 
         if (userId) {
           const redirectUri = `${origin}/login`;
-          const actionRes = await fetch(
+          await fetch(
             `${baseUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}/execute-actions-email?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
             {
               method: 'PUT',
@@ -63,19 +65,15 @@ export async function POST(request: NextRequest) {
               cache: 'no-store',
             }
           );
-          emailSent = actionRes.ok;
         }
       }
     } catch {
-      emailSent = false;
+      // Do not leak email existence on transient errors
     }
   }
 
   return NextResponse.json(
-    {
-      message: SAFE_CONFIRMATION_MESSAGE,
-      ...(emailSent ? {} : { resetUrl: fallbackResetUrl }),
-    },
-    { status: 200 }
+    { message: SAFE_CONFIRMATION_MESSAGE },
+    { status: 200, headers: { 'Cache-Control': 'no-store, private' } }
   );
 }

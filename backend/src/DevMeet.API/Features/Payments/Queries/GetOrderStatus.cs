@@ -57,14 +57,34 @@ public sealed class GetOrderStatusEndpoint(
             {
                 order.MarkPaid(verified.PaymentIntentId);
                 var activity = await TicketFulfillment.ApplyPaidOrderToActivityAsync(db, order, ct);
-                await db.SaveChangesAsync(ct);
-                await TicketFulfillment.SendPaidOrderSideEffectsAsync(db, order, activity, notifications, emailDispatcher, ct);
-                await outputCache.EvictByTagAsync("activities", ct);
+                try
+                {
+                    await db.SaveChangesAsync(ct);
+                    await TicketFulfillment.SendPaidOrderSideEffectsAsync(db, order, activity, notifications, emailDispatcher, ct);
+                    await outputCache.EvictByTagAsync("activities", ct);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    db.ChangeTracker.Clear();
+                    order = await db.TicketOrders.AsNoTracking()
+                        .FirstOrDefaultAsync(o => o.Id == req.OrderId && o.UserId == currentUser.UserId, ct)
+                        ?? order;
+                }
             }
             else if (verified?.IsExpired == true)
             {
                 order.MarkExpired();
-                await db.SaveChangesAsync(ct);
+                try
+                {
+                    await db.SaveChangesAsync(ct);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    db.ChangeTracker.Clear();
+                    order = await db.TicketOrders.AsNoTracking()
+                        .FirstOrDefaultAsync(o => o.Id == req.OrderId && o.UserId == currentUser.UserId, ct)
+                        ?? order;
+                }
             }
         }
 

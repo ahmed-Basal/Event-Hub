@@ -26,7 +26,7 @@ export function useAccount() {
         return null;
       }
     },
-    initialData: () => useAppStore.getState().user,
+    initialData: () => useAppStore.getState().user ?? undefined,
     initialDataUpdatedAt: () => (useAppStore.getState().user?.roles ? Date.now() : 0),
     staleTime: 60_000,
   });
@@ -36,6 +36,9 @@ export function useAccount() {
   const applyAuthenticatedUser = (user: User) => {
     setUser(user);
     queryClient.setQueryData(ACCOUNT_QUERY_KEY, user);
+    queryClient.invalidateQueries({ queryKey: ['activities'] });
+    queryClient.invalidateQueries({ queryKey: ['profiles'] });
+    queryClient.invalidateQueries({ queryKey: ['admin'] });
   };
 
   const loginMutation = useMutation({

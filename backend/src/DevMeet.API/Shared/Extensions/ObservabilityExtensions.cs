@@ -27,7 +27,9 @@ public sealed class SerilogActivityEnricher(string serviceName, string environme
     }
 }
 
-internal sealed class PostgresReadinessHealthCheck(IConfiguration configuration) : IHealthCheck
+internal sealed class PostgresReadinessHealthCheck(
+    IConfiguration configuration,
+    ILogger<PostgresReadinessHealthCheck> logger) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
@@ -51,8 +53,9 @@ internal sealed class PostgresReadinessHealthCheck(IConfiguration configuration)
 
             return HealthCheckResult.Healthy("PostgreSQL connection verified.");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            logger.LogWarning(ex, "PostgreSQL readiness health check failed.");
             return HealthCheckResult.Unhealthy("PostgreSQL readiness check failed.");
         }
     }

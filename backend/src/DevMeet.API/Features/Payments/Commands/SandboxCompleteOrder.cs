@@ -30,7 +30,7 @@ public sealed class SandboxCompleteOrderEndpoint(
 
     public override async Task HandleAsync(SandboxCompleteOrderRequest req, CancellationToken ct)
     {
-        if (env.IsProduction() || paymentService.IsStripeConfigured)
+        if ((!env.IsDevelopment() && !env.IsEnvironment("Testing")) || paymentService.IsStripeConfigured)
         {
             await Send.ForbiddenAsync(ct);
             return;
@@ -42,6 +42,21 @@ public sealed class SandboxCompleteOrderEndpoint(
         if (order is null)
         {
             await Send.ResponseAsync(ApiResponse<string>.Fail(HttpStatusCode.NotFound, "Order not found."), 404, ct);
+            return;
+        }
+
+        if (order.Status == PaymentStatus.Paid)
+        {
+            await Send.OkAsync(ApiResponse<string>.Ok("Order already completed."), ct);
+            return;
+        }
+
+        if (order.Status != PaymentStatus.Pending)
+        {
+            await Send.ResponseAsync(
+                ApiResponse<string>.Fail(HttpStatusCode.BadRequest, $"Cannot complete an order in status '{order.Status}'."),
+                400,
+                ct);
             return;
         }
 

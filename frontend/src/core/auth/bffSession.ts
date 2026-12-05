@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import type { NextResponse } from 'next/server';
 import type { ApiResponse } from '@/core/api/types';
-import type { User } from '@modules/identity/types';
+import type { AuthUser } from '@/core/auth/types';
 
 export const SESSION_COOKIE_NAME = 'devmeet_session';
 export const PKCE_COOKIE_NAME = 'devmeet_pkce';
@@ -33,6 +33,42 @@ export interface KeycloakTokenResponse {
   refresh_token?: string;
   id_token?: string;
   expires_in?: number;
+}
+
+export function sanitizeReturnTo(
+  raw: string | null | undefined,
+  fallback = '/activities'
+): string {
+  if (!raw || typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return fallback;
+  }
+  if (/[\x00-\x1f\x7f]/.test(trimmed)) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(trimmed, 'https://local.invalid');
+    if (parsed.origin !== 'https://local.invalid') return fallback;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
+export function verifyCsrfOrigin(request: {
+  headers: Headers;
+  nextUrl: { origin: string; protocol: string };
+}): boolean {
+  const originHeader = request.headers.get('origin');
+  if (originHeader) {
+    return originHeader === getPublicOrigin(request);
+  }
+  const secFetchSite = request.headers.get('sec-fetch-site');
+  if (secFetchSite) {
+    return secFetchSite === 'same-origin' || secFetchSite === 'none';
+  }
+  return true;
 }
 
 function getEncryptionKey(): Buffer {
@@ -100,12 +136,12 @@ export function getPublicOrigin(request: {
   const configured = process.env.APP_PUBLIC_URL?.replace(/\/$/, '');
   if (configured) return configured;
 
-  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
-  const host = forwardedHost || request.headers.get('host')?.trim();
-  const proto =
-    request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
-    request.nextUrl.protocol.replace(':', '') ||
-    'http';
+  if (process.env.NODE_ENV === 'production') {
+    return request.nextUrl.origin;
+  }
+
+  const host = request.headers.get('host')?.trim();
+  const proto = request.nextUrl.protocol.replace(':', '') || 'http';
 
   if (host && !host.startsWith('0.0.0.0')) {
     return `${proto}://${host}`;
@@ -126,8 +162,9 @@ export function getKeycloakAdminConfig() {
   const [rawBase, rawRealm] = internalIssuer.replace(/\/$/, '').split('/realms/');
   const baseUrl = rawBase || 'http://localhost:8082';
   const realm = rawRealm?.split('/')[0] || 'reactivities';
-  const adminUser = process.env.KEYCLOAK_ADMIN || 'admin';
-  const adminPassword = process.env.KEYCLOAK_ADMIN_PASSWORD || 'admin';
+  const isProd = process.env.NODE_ENV === 'production';
+  const adminUser = process.env.KEYCLOAK_ADMIN || (isProd ? '' : 'admin');
+  const adminPassword = process.env.KEYCLOAK_ADMIN_PASSWORD || (isProd ? '' : 'admin');
   return { baseUrl, realm, adminUser, adminPassword };
 }
 
@@ -157,6 +194,7 @@ export function buildSessionFromTokens(tokens: KeycloakTokenResponse): BffSessio
   return {
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token,
+    idToken: tokens.id_token,
     expiresAt: Date.now() + (tokens.expires_in ?? 300) * 1000,
     user: {
       id: String(claims.sub ?? ''),
@@ -170,7 +208,7 @@ export function buildSessionFromTokens(tokens: KeycloakTokenResponse): BffSessio
 
 export function mergeSyncedUserIntoSession(
   session: BffSessionData,
-  synced: User | null
+  synced: AuthUser | null
 ): BffSessionData {
   if (!synced) return session;
   return {
@@ -193,7 +231,7 @@ export function setSessionCookie(
 ): void {
   response.cookies.set(SESSION_COOKIE_NAME, encryptPayload(session), {
     httpOnly: true,
-    secure: origin.startsWith('https://'),
+    secure: process.env.NODE_ENV === 'production' || origin.startsWith('https://'),
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24 * 7,
@@ -232,8 +270,16 @@ export async function refreshSessionIfNeeded(
     const next = buildSessionFromTokens({
       ...tokens,
       refresh_token: tokens.refresh_token ?? session.refreshToken,
+      id_token: tokens.id_token ?? session.idToken,
     });
-    next.user.image = session.user.image;
+    next.user = {
+      ...next.user,
+      id: session.user.id || next.user.id,
+      username: session.user.username || next.user.username,
+      displayName: session.user.displayName || next.user.displayName,
+      image: session.user.image,
+      roles: session.user.roles.length > 0 ? session.user.roles : next.user.roles,
+    };
     return { session: next, refreshed: true };
   } catch {
     return null;
@@ -242,6 +288,9 @@ export async function refreshSessionIfNeeded(
 
 export async function getKeycloakAdminToken(): Promise<string | null> {
   const { baseUrl, adminUser, adminPassword } = getKeycloakAdminConfig();
+  if (!adminUser || !adminPassword) {
+    return null;
+  }
   try {
     const res = await fetch(`${baseUrl}/realms/master/protocol/openid-connect/token`, {
       method: 'POST',
@@ -266,50 +315,7 @@ export async function getKeycloakAdminToken(): Promise<string | null> {
   }
 }
 
-export async function ensureDirectAccessGrantsEnabled(adminToken: string): Promise<boolean> {
-  const { baseUrl, realm } = getKeycloakAdminConfig();
-  const { clientId } = getKeycloakConfig();
-
-  try {
-    const listRes = await fetch(
-      `${baseUrl}/admin/realms/${encodeURIComponent(realm)}/clients?clientId=${encodeURIComponent(clientId)}`,
-      {
-        headers: { Authorization: `Bearer ${adminToken}` },
-        cache: 'no-store',
-      }
-    );
-
-    if (!listRes.ok) return false;
-    const clients = (await listRes.json()) as Array<{
-      id: string;
-      directAccessGrantsEnabled?: boolean;
-      [key: string]: unknown;
-    }>;
-
-    const client = clients[0];
-    if (!client?.id) return false;
-    if (client.directAccessGrantsEnabled) return true;
-
-    const updateRes = await fetch(
-      `${baseUrl}/admin/realms/${encodeURIComponent(realm)}/clients/${encodeURIComponent(client.id)}`,
-      {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${adminToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ ...client, directAccessGrantsEnabled: true }),
-        cache: 'no-store',
-      }
-    );
-
-    return updateRes.ok;
-  } catch {
-    return false;
-  }
-}
-
-export async function syncUserWithBackend(accessToken: string): Promise<User | null> {
+export async function syncUserWithBackend(accessToken: string): Promise<AuthUser | null> {
   try {
     const res = await fetch(`${getInternalApiUrl()}/account`, {
       headers: {
@@ -324,7 +330,7 @@ export async function syncUserWithBackend(accessToken: string): Promise<User | n
       return null;
     }
 
-    const body = (await res.json()) as ApiResponse<User>;
+    const body = (await res.json()) as ApiResponse<AuthUser>;
     return body?.data ?? null;
   } catch {
     return null;
@@ -350,8 +356,8 @@ export async function exchangePasswordGrant(
   const { internalIssuer, clientId } = getKeycloakConfig();
   const tokenEndpoint = `${internalIssuer}/protocol/openid-connect/token`;
 
-  const requestToken = async () =>
-    fetch(tokenEndpoint, {
+  try {
+    const res = await fetch(tokenEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -364,34 +370,11 @@ export async function exchangePasswordGrant(
       cache: 'no-store',
     });
 
-  try {
-    let res = await requestToken();
     if (!res.ok) {
       const errBody = (await res.json().catch(() => ({}))) as {
         error?: string;
         error_description?: string;
       };
-
-      if (res.status === 400 && errBody.error === 'unauthorized_client') {
-        const adminToken = await getKeycloakAdminToken();
-        if (adminToken && (await ensureDirectAccessGrantsEnabled(adminToken))) {
-          res = await requestToken();
-          if (res.ok) {
-            const tokens = (await res.json()) as KeycloakTokenResponse;
-            return { ok: true, tokens };
-          }
-          const retryErr = (await res.json().catch(() => ({}))) as {
-            error?: string;
-            error_description?: string;
-          };
-          return {
-            ok: false,
-            status: res.status,
-            error: retryErr.error,
-            errorDescription: retryErr.error_description,
-          };
-        }
-      }
 
       return {
         ok: false,

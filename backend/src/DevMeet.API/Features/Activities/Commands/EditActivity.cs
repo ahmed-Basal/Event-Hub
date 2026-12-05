@@ -34,11 +34,20 @@ public sealed class EditActivityValidator : Validator<EditActivityRequest>
     {
         RuleFor(x => x.Title).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Description).NotEmpty();
-        RuleFor(x => x.Category).NotEmpty();
-        RuleFor(x => x.City).NotEmpty();
-        RuleFor(x => x.Venue).NotEmpty();
+        RuleFor(x => x.Category).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.City).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Venue).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Level).MaximumLength(50);
+        RuleFor(x => x.Latitude).InclusiveBetween(-90, 90);
+        RuleFor(x => x.Longitude).InclusiveBetween(-180, 180);
+        RuleFor(x => x.Currency).NotEmpty().MaximumLength(10);
+        RuleFor(x => x.Image)
+            .Must(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            .When(x => !string.IsNullOrWhiteSpace(x.Image))
+            .WithMessage("Image must be a valid http or https URL.");
         RuleFor(x => x.Price).GreaterThanOrEqualTo(0);
         RuleFor(x => x.MaxCapacity).GreaterThan(0).When(x => x.MaxCapacity.HasValue);
+        RuleFor(x => x.Tags).Must(t => t == null || t.Count <= 20).WithMessage("At most 20 tags are allowed.");
     }
 }
 
@@ -66,6 +75,15 @@ public sealed class EditActivityEndpoint(
             return;
         }
 
+        if (req.MaxCapacity.HasValue && req.MaxCapacity.Value < activity.Attendees.Count)
+        {
+            await Send.ResponseAsync(
+                ApiResponse<string>.Fail(HttpStatusCode.BadRequest, $"MaxCapacity cannot be less than current attendees ({activity.Attendees.Count})."),
+                400,
+                ct);
+            return;
+        }
+
         activity.UpdateDetails(req.Title, req.Description, req.Category, req.Date, req.Level, req.Image, req.Tags);
         activity.UpdateLocation(req.City, req.Venue, req.Latitude, req.Longitude);
         activity.UpdatePricing(req.Price, req.Currency);
@@ -76,7 +94,7 @@ public sealed class EditActivityEndpoint(
         var recipientIds = activity.Attendees.Select(a => a.UserId).ToList();
         await notifications.SendToManyAsync(
             recipientIds,
-            NotificationType.ActivityReactivated,
+            NotificationType.ActivityUpdated,
             $"Event '{activity.Title}' details have been updated.",
             currentUser.UserId,
             $"/activities/{activity.Id}",

@@ -44,8 +44,8 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "targets": [
-        { "expr": "dotnet_thread_pool_thread_count_total", "legendFormat": "Thread Count", "refId": "A" },
-        { "expr": "dotnet_thread_pool_queue_length_total", "legendFormat": "Queue Length", "refId": "B" }
+        { "expr": "dotnet_thread_pool_thread_count", "legendFormat": "Thread Count", "refId": "A" },
+        { "expr": "dotnet_thread_pool_queue_length", "legendFormat": "Queue Length", "refId": "B" }
       ],
       "fieldConfig": { "defaults": { "unit": "short" } }
     },

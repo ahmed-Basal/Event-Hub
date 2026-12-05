@@ -64,7 +64,11 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
     setMounted(true);
   }, []);
 
-  const { data: activity, isLoading } = useQuery({
+  useEffect(() => {
+    checkoutKeyRef.current = null;
+  }, [activityId]);
+
+  const { data: activity, isLoading, isError } = useQuery({
     queryKey: ['activities', activityId],
     queryFn: () => activitiesApi.details(activityId),
     initialData: initialActivity ?? undefined,
@@ -96,12 +100,30 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
       return paymentsApi.checkout(activityId, checkoutKeyRef.current);
     },
     onSuccess: (session) => {
-      window.location.href = session.checkoutUrl;
+      const url = session.checkoutUrl;
+      if (url.startsWith('/') || url.startsWith('https://')) {
+        window.location.href = url;
+      } else {
+        toast.error('Invalid checkout redirect URL.');
+      }
     },
   });
 
-  if (isLoading || !activity) {
+  if (isLoading) {
     return <Skeleton variant="rounded" height={420} sx={{ borderRadius: '16px', bgcolor: tokens.surface }} />;
+  }
+
+  if (isError || !activity) {
+    return (
+      <Paper sx={{ p: 5, textAlign: 'center', borderRadius: '16px' }}>
+        <Typography variant="h6" fontWeight={700} gutterBottom>
+          Activity not found
+        </Typography>
+        <Button component={Link} href="/activities" variant="outlined">
+          Back to Activities
+        </Button>
+      </Paper>
+    );
   }
 
   const isHost = Boolean(currentUser && activity.hostUsername === currentUser.username);
@@ -163,13 +185,19 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     Hosted by{' '}
-                    <Box
-                      component={Link}
-                      href={`/profiles/${activity.hostUsername || 'host'}`}
-                      sx={{ color: tokens.primaryLight, fontWeight: 700, textDecoration: 'none' }}
-                    >
-                      {activity.hostDisplayName || activity.hostUsername}
-                    </Box>
+                    {activity.hostUsername ? (
+                      <Box
+                        component={Link}
+                        href={`/profiles/${encodeURIComponent(activity.hostUsername)}`}
+                        sx={{ color: tokens.primaryLight, fontWeight: 700, textDecoration: 'none' }}
+                      >
+                        {activity.hostDisplayName || activity.hostUsername}
+                      </Box>
+                    ) : (
+                      <Box component="span" sx={{ color: tokens.primaryLight, fontWeight: 700 }}>
+                        {activity.hostDisplayName || 'Organizer'}
+                      </Box>
+                    )}
                   </Typography>
                   {activity.tags?.length > 0 && (
                     <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 1.2 }}>

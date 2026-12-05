@@ -78,13 +78,17 @@ public sealed class GetActivityListEndpoint(
 
         if (!string.IsNullOrWhiteSpace(req.Search))
         {
-            var pattern = $"%{req.Search.Trim()}%";
+            var escaped = req.Search.Trim()
+                .Replace(@"\", @"\\")
+                .Replace("%", @"\%")
+                .Replace("_", @"\_");
+            var pattern = $"%{escaped}%";
             query = query.Where(a =>
-                EF.Functions.ILike(a.Title, pattern) ||
-                EF.Functions.ILike(a.Description, pattern) ||
-                EF.Functions.ILike(a.City, pattern) ||
-                EF.Functions.ILike(a.Venue, pattern) ||
-                EF.Functions.ILike(a.Category, pattern));
+                EF.Functions.ILike(a.Title, pattern, @"\") ||
+                EF.Functions.ILike(a.Description, pattern, @"\") ||
+                EF.Functions.ILike(a.City, pattern, @"\") ||
+                EF.Functions.ILike(a.Venue, pattern, @"\") ||
+                EF.Functions.ILike(a.Category, pattern, @"\"));
         }
 
         if (!string.IsNullOrWhiteSpace(req.City) && !req.City.Equals("all", StringComparison.OrdinalIgnoreCase))
@@ -108,11 +112,12 @@ public sealed class GetActivityListEndpoint(
         {
             "hot" => query
                 .OrderByDescending(a => !a.IsCancelled && a.Date >= nowUtc)
-                .ThenBy(a => a.Date),
-            "popular" => query.OrderByDescending(a => a.Attendees.Count).ThenBy(a => a.Date),
-            "price_asc" => query.OrderBy(a => a.Price).ThenBy(a => a.Date),
-            "price_desc" => query.OrderByDescending(a => a.Price).ThenBy(a => a.Date),
-            _ => query.OrderBy(a => a.Date)
+                .ThenBy(a => a.Date)
+                .ThenBy(a => a.Id),
+            "popular" => query.OrderByDescending(a => a.Attendees.Count).ThenBy(a => a.Date).ThenBy(a => a.Id),
+            "price_asc" => query.OrderBy(a => a.Price).ThenBy(a => a.Date).ThenBy(a => a.Id),
+            "price_desc" => query.OrderByDescending(a => a.Price).ThenBy(a => a.Date).ThenBy(a => a.Id),
+            _ => query.OrderBy(a => a.Date).ThenBy(a => a.Id)
         };
 
         var page = Math.Max(1, req.PageNumber ?? 1);

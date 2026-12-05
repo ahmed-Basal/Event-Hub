@@ -26,7 +26,9 @@ public sealed record WebhookParseResult(
     string EventType,
     string? OrderId,
     string? SessionId,
-    string? PaymentIntentId);
+    string? PaymentIntentId,
+    string? PaymentStatus = null,
+    bool IsFullRefund = true);
 
 public sealed record StripeSessionVerificationResult(
     bool IsPaid,
@@ -53,10 +55,34 @@ public interface IPaymentService
         => Task.FromResult<StripeSessionVerificationResult?>(null);
 }
 
-public sealed class StripePaymentService(IOptions<StripeSettings> options, ILogger<StripePaymentService> logger) : IPaymentService
+public sealed class StripePaymentService(
+    IOptions<StripeSettings> options,
+    ILogger<StripePaymentService> logger,
+    IHostEnvironment? env = null) : IPaymentService
 {
+    private static readonly HashSet<string> ZeroDecimalCurrencies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bif", "clp", "djf", "gnf", "jpy", "kmf", "krw", "mga", "pyg", "rwf", "ugx", "vnd", "vuv", "xaf", "xof", "xpf"
+    };
+
+    private static readonly HashSet<string> ThreeDecimalCurrencies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bhd", "jod", "kwd", "omr", "tnd"
+    };
+
     private readonly StripeSettings _settings = options.Value;
+    private readonly Lazy<StripeClient?> _client = new(() =>
+        string.IsNullOrWhiteSpace(options.Value.SecretKey) ? null : new StripeClient(options.Value.SecretKey));
+
     public bool IsStripeConfigured => !string.IsNullOrWhiteSpace(_settings.SecretKey);
+
+    internal static decimal GetMinorUnitMultiplier(string? currency)
+    {
+        var code = string.IsNullOrWhiteSpace(currency) ? "usd" : currency.Trim();
+        if (ZeroDecimalCurrencies.Contains(code)) return 1m;
+        if (ThreeDecimalCurrencies.Contains(code)) return 1000m;
+        return 100m;
+    }
 
     public async Task<CheckoutSessionResult> CreateCheckoutSessionAsync(
         TicketOrder order,
@@ -66,7 +92,7 @@ public sealed class StripePaymentService(IOptions<StripeSettings> options, ILogg
         string cancelUrl,
         CancellationToken ct = default)
     {
-        if (!IsStripeConfigured)
+        if (!IsStripeConfigured || _client.Value is null)
         {
             var sandboxSessionId = $"cs_sandbox_{order.Id}";
             var sep = successUrl.Contains('?') ? '&' : '?';
@@ -74,12 +100,14 @@ public sealed class StripePaymentService(IOptions<StripeSettings> options, ILogg
             return new CheckoutSessionResult(order.Id, sandboxSessionId, sandboxUrl, IsSandbox: true);
         }
 
-        var client = new StripeClient(_settings.SecretKey);
+        var currency = string.IsNullOrWhiteSpace(activity.Currency) ? "usd" : activity.Currency.ToLowerInvariant();
+        var multiplier = GetMinorUnitMultiplier(currency);
         var sepChar = successUrl.Contains('?') ? '&' : '?';
         var sessionOptions = new SessionCreateOptions
         {
             Mode = "payment",
             CustomerEmail = user.Email,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(30),
             SuccessUrl = $"{successUrl}{sepChar}orderId={Uri.EscapeDataString(order.Id)}&session_id={{CHECKOUT_SESSION_ID}}",
             CancelUrl = cancelUrl,
             Metadata = new Dictionary<string, string>
@@ -95,8 +123,8 @@ public sealed class StripePaymentService(IOptions<StripeSettings> options, ILogg
                     Quantity = 1,
                     PriceData = new SessionLineItemPriceDataOptions
                     {
-                        Currency = string.IsNullOrWhiteSpace(activity.Currency) ? "usd" : activity.Currency.ToLowerInvariant(),
-                        UnitAmount = (long)Math.Round(activity.Price * 100m, MidpointRounding.AwayFromZero),
+                        Currency = currency,
+                        UnitAmount = (long)Math.Round(activity.Price * multiplier, MidpointRounding.AwayFromZero),
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
                             Name = activity.Title,
@@ -107,8 +135,11 @@ public sealed class StripePaymentService(IOptions<StripeSettings> options, ILogg
             ]
         };
 
-        var service = new SessionService(client);
-        var session = await service.CreateAsync(sessionOptions, cancellationToken: ct);
+        var service = new SessionService(_client.Value);
+        var session = await service.CreateAsync(
+            sessionOptions,
+            new RequestOptions { IdempotencyKey = $"checkout:{order.Id}" },
+            ct);
         return new CheckoutSessionResult(order.Id, session.Id, session.Url, IsSandbox: false);
     }
 
@@ -140,14 +171,29 @@ public sealed class StripePaymentService(IOptions<StripeSettings> options, ILogg
         {
             string? orderId = null;
             session.Metadata?.TryGetValue("orderId", out orderId);
-            return new WebhookParseResult(true, stripeEvent.Id, stripeEvent.Type, orderId, session.Id, session.PaymentIntentId);
+            return new WebhookParseResult(
+                true,
+                stripeEvent.Id,
+                stripeEvent.Type,
+                orderId,
+                session.Id,
+                session.PaymentIntentId,
+                PaymentStatus: session.PaymentStatus);
         }
 
         if (stripeEvent.Data.Object is Charge charge)
         {
             string? orderId = null;
             charge.Metadata?.TryGetValue("orderId", out orderId);
-            return new WebhookParseResult(true, stripeEvent.Id, stripeEvent.Type, orderId, null, charge.PaymentIntentId);
+            var isFullRefund = charge.Refunded || (charge.Amount > 0 && charge.AmountRefunded >= charge.Amount);
+            return new WebhookParseResult(
+                true,
+                stripeEvent.Id,
+                stripeEvent.Type,
+                orderId,
+                null,
+                charge.PaymentIntentId,
+                IsFullRefund: isFullRefund);
         }
 
         if (stripeEvent.Data.Object is PaymentIntent intent)
@@ -162,16 +208,28 @@ public sealed class StripePaymentService(IOptions<StripeSettings> options, ILogg
 
     public async Task<bool> RefundPaymentAsync(string paymentIntentId, CancellationToken ct = default)
     {
-        if (!IsStripeConfigured || string.IsNullOrWhiteSpace(paymentIntentId))
+        if (!IsStripeConfigured || _client.Value is null)
+        {
+            if (env?.IsProduction() == true)
+            {
+                logger.LogError("Stripe is not configured in Production; refusing fake refund for {PaymentIntentId}.", paymentIntentId);
+                return false;
+            }
             return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(paymentIntentId))
+        {
+            return env?.IsProduction() != true;
+        }
 
         try
         {
-            var client = new StripeClient(_settings.SecretKey);
-            var service = new RefundService(client);
+            var service = new RefundService(_client.Value);
             var refund = await service.CreateAsync(
                 new RefundCreateOptions { PaymentIntent = paymentIntentId },
-                cancellationToken: ct);
+                new RequestOptions { IdempotencyKey = $"refund:{paymentIntentId}" },
+                ct);
 
             return string.Equals(refund.Status, "succeeded", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(refund.Status, "pending", StringComparison.OrdinalIgnoreCase);
@@ -185,13 +243,12 @@ public sealed class StripePaymentService(IOptions<StripeSettings> options, ILogg
 
     public async Task<StripeSessionVerificationResult?> VerifyCheckoutSessionAsync(string sessionId, CancellationToken ct = default)
     {
-        if (!IsStripeConfigured || string.IsNullOrWhiteSpace(sessionId))
+        if (!IsStripeConfigured || _client.Value is null || string.IsNullOrWhiteSpace(sessionId))
             return null;
 
         try
         {
-            var client = new StripeClient(_settings.SecretKey);
-            var service = new SessionService(client);
+            var service = new SessionService(_client.Value);
             var session = await service.GetAsync(sessionId, cancellationToken: ct);
 
             return new StripeSessionVerificationResult(

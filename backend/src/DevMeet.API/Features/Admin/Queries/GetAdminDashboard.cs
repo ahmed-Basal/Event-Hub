@@ -3,10 +3,53 @@ using DevMeet.API.Shared;
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
 
-namespace DevMeet.API.Features.Activities.Queries;
+namespace DevMeet.API.Features.Admin.Queries;
+
+public sealed record AdminKpisDto(
+    decimal TotalRevenue,
+    int PaidOrdersCount,
+    int TotalUsers,
+    int ActiveEventsCount,
+    int CancelledEventsCount);
+
+public sealed record AdminOrderDto(
+    string Id,
+    string ActivityId,
+    string ActivityTitle,
+    string BuyerDisplayName,
+    string? BuyerEmail,
+    decimal Amount,
+    string Currency,
+    string Status,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? PaidAt);
+
+public sealed record AdminActivitySummaryDto(
+    string Id,
+    string Title,
+    string Category,
+    string City,
+    DateTimeOffset Date,
+    decimal Price,
+    int? MaxCapacity,
+    bool IsCancelled,
+    int AttendeesCount,
+    string HostDisplayName);
+
+public sealed record AdminTrackAnalyticsDto(
+    string Track,
+    int EventsCount,
+    int AttendeesCount,
+    decimal Revenue);
+
+public sealed record AdminDashboardDto(
+    AdminKpisDto Kpis,
+    List<AdminOrderDto> Orders,
+    List<AdminActivitySummaryDto> Activities,
+    List<AdminTrackAnalyticsDto> TrackAnalytics);
 
 public sealed class GetAdminDashboardEndpoint(AppDbContext db)
-    : EndpointWithoutRequest<ApiResponse<object>>
+    : EndpointWithoutRequest<ApiResponse<AdminDashboardDto>>
 {
     public override void Configure()
     {
@@ -34,19 +77,17 @@ public sealed class GetAdminDashboardEndpoint(AppDbContext db)
             join a in db.Activities.AsNoTracking() on o.ActivityId equals a.Id into actGroup
             from a in actGroup.DefaultIfEmpty()
             orderby o.CreatedAt descending
-            select new
-            {
+            select new AdminOrderDto(
                 o.Id,
                 o.ActivityId,
-                ActivityTitle = a != null ? a.Title : "Activity",
-                BuyerDisplayName = u != null ? u.DisplayName : "User",
-                BuyerEmail = u != null ? u.Email : null,
+                a != null ? a.Title : "Activity",
+                u != null ? u.DisplayName : "User",
+                u != null ? u.Email : null,
                 o.Amount,
                 o.Currency,
-                Status = o.Status.ToString(),
+                o.Status.ToString(),
                 o.CreatedAt,
-                o.PaidAt
-            })
+                o.PaidAt))
             .Take(100)
             .ToListAsync(ct);
 
@@ -80,8 +121,7 @@ public sealed class GetAdminDashboardEndpoint(AppDbContext db)
                 .Where(u => hostIds.Contains(u.Id))
                 .ToDictionaryAsync(u => u.Id, u => u.DisplayName, ct);
 
-        var activities = recentActivitiesRaw.Select(a => new
-        {
+        var activities = recentActivitiesRaw.Select(a => new AdminActivitySummaryDto(
             a.Id,
             a.Title,
             a.Category,
@@ -91,10 +131,9 @@ public sealed class GetAdminDashboardEndpoint(AppDbContext db)
             a.MaxCapacity,
             a.IsCancelled,
             a.AttendeesCount,
-            HostDisplayName = a.HostUserId is not null && hostNames.TryGetValue(a.HostUserId, out var name)
+            a.HostUserId is not null && hostNames.TryGetValue(a.HostUserId, out var name)
                 ? name
-                : "Organizer"
-        }).ToList();
+                : "Organizer")).ToList();
 
         var revenueByActivity = await db.TicketOrders.AsNoTracking()
             .Where(o => o.Status == PaymentStatus.Paid)
@@ -113,31 +152,25 @@ public sealed class GetAdminDashboardEndpoint(AppDbContext db)
 
         var trackAnalytics = categoryStats
             .GroupBy(x => x.Track)
-            .Select(g => new
-            {
-                Track = g.Key,
-                EventsCount = g.Count(),
-                AttendeesCount = g.Sum(x => x.AttendeesCount),
-                Revenue = g.Sum(x => revenueByActivity.GetValueOrDefault(x.Id, 0m))
-            })
+            .Select(g => new AdminTrackAnalyticsDto(
+                g.Key,
+                g.Count(),
+                g.Sum(x => x.AttendeesCount),
+                g.Sum(x => revenueByActivity.GetValueOrDefault(x.Id, 0m))))
             .OrderByDescending(t => t.AttendeesCount)
             .ToList();
 
-        object data = new
-        {
-            kpis = new
-            {
+        var data = new AdminDashboardDto(
+            new AdminKpisDto(
                 totalRevenue,
                 paidOrdersCount,
                 totalUsers,
                 activeEventsCount,
-                cancelledEventsCount
-            },
-            orders = recentOrders,
+                cancelledEventsCount),
+            recentOrders,
             activities,
-            trackAnalytics
-        };
+            trackAnalytics);
 
-        await Send.OkAsync(ApiResponse<object>.Ok(data), ct);
+        await Send.OkAsync(ApiResponse<AdminDashboardDto>.Ok(data), ct);
     }
 }

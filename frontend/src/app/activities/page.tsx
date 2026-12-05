@@ -9,6 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default async function ActivitiesPage() {
-  const initialData = await serverFetch<Activity[]>('/activities?pageNumber=1&pageSize=6');
+  const initialData = await serverFetch<Activity[]>('/activities?pageNumber=1&pageSize=6&sortBy=hot');
   return <ActivityDashboardClient initialData={initialData} />;
 }

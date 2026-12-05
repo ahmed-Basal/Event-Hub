@@ -110,6 +110,9 @@ public sealed class Activity
         if (IsCancelled)
             return (false, "Cannot join a cancelled activity.");
 
+        if (Date < DateTimeOffset.UtcNow)
+            return (false, "Cannot join a past activity.");
+
         return (true, null);
     }
 
@@ -155,6 +158,14 @@ public sealed class Activity
 
                 Cancel();
                 return new AttendanceToggleResult(AttendanceToggleAction.HostCancelled, "Activity cancelled.", HostUserId: hostId);
+            }
+
+            if (Price > 0)
+            {
+                return new AttendanceToggleResult(
+                    AttendanceToggleAction.Rejected,
+                    "Paid tickets cannot be cancelled via RSVP toggle. Please request a refund.",
+                    HostUserId: hostId);
             }
 
             RemoveAttendee(cleanUserId);
@@ -237,7 +248,8 @@ public sealed class Activity
 
     public string? PopNextWaitlistedUser()
     {
-        if (IsFull || _waitlist.Count == 0) return null;
+        if (IsFull || IsCancelled || Date < DateTimeOffset.UtcNow || _waitlist.Count == 0)
+            return null;
 
         var next = _waitlist.OrderBy(w => w.JoinedAtUtc).First();
         _waitlist.Remove(next);

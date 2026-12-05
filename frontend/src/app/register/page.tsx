@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import RegisterForm from '@modules/identity/components/RegisterForm';
 
 export const metadata: Metadata = {
-  title: 'Create Account | DevMeet',
+  title: 'Create Account',
   description: 'Register a new DevMeet account.',
 };
 

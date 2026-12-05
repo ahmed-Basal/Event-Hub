@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { sanitizeReturnTo } from '@/core/auth/bffSession';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -35,7 +36,7 @@ export default function LoginForm() {
   const { login } = useAccount();
 
   const rawReturnTo = searchParams.get('returnTo');
-  const returnTo = rawReturnTo && rawReturnTo.startsWith('/') ? rawReturnTo : '/activities';
+  const returnTo = sanitizeReturnTo(rawReturnTo);
   const queryError = searchParams.get('error');
 
   const [serverError, setServerError] = useState<string | null>(

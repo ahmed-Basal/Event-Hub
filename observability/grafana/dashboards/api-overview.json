@@ -29,7 +29,7 @@
       "title": "HTTP 5xx Error Rate",
       "type": "stat",
       "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
-      "targets": [{ "expr": "sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count[5m])), 0.001)", "refId": "A" }],
+      "targets": [{ "expr": "(sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_request_duration_seconds_count[5m])), 0.001)", "refId": "A" }],
       "fieldConfig": { "defaults": { "unit": "percentunit" } }
     },
     {

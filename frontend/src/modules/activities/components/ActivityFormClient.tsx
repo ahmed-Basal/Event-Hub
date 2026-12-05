@@ -68,7 +68,7 @@ const schema = z.object({
   date: z.string().min(1, 'Date is required'),
   city: z.string().min(2, 'City is required'),
   venue: z.string().min(2, 'Venue is required'),
-  price: z.number().min(0),
+  price: z.coerce.number().min(0, 'Price must be 0 or greater'),
   latitude: z.number(),
   longitude: z.number(),
 });
@@ -80,7 +80,7 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
   const queryClient = useQueryClient();
   const isEdit = Boolean(activityId);
 
-  const { data: existing } = useQuery({
+  const { data: existing, isLoading: existingLoading, isError: existingError } = useQuery({
     queryKey: ['activities', activityId],
     queryFn: () => activitiesApi.details(activityId!),
     enabled: isEdit,
@@ -94,7 +94,7 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
     watch,
     formState: { isSubmitting },
   } = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schema) as never,
     defaultValues: {
       title: '',
       description: '',
@@ -149,6 +149,29 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
       router.push(`/activities/${isEdit ? activityId : id}`);
     },
   });
+
+  if (isEdit && existingLoading) {
+    return (
+      <Paper sx={{ maxWidth: 680, mx: 'auto', p: { xs: 2.5, sm: 4 }, borderRadius: '18px' }}>
+        <Typography variant="body1" color="text.secondary">
+          Loading event details...
+        </Typography>
+      </Paper>
+    );
+  }
+
+  if (isEdit && existingError) {
+    return (
+      <Paper sx={{ maxWidth: 680, mx: 'auto', p: { xs: 2.5, sm: 4 }, borderRadius: '18px', textAlign: 'center' }}>
+        <Typography variant="h6" fontWeight={700} color="error" gutterBottom>
+          Failed to load activity
+        </Typography>
+        <Button variant="outlined" onClick={() => router.push('/activities')}>
+          Back to Activities
+        </Button>
+      </Paper>
+    );
+  }
 
   return (
     <Paper sx={{ maxWidth: 680, mx: 'auto', p: { xs: 2.5, sm: 4 }, borderRadius: '18px' }}>

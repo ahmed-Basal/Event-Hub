@@ -1,10 +1,14 @@
 'use client';
 
+import { notFound } from 'next/navigation';
 import { Box, Button, Paper, Typography } from '@mui/material';
 import { agent } from '@/core/api/client';
 import { tokens } from '@/theme/tokens';
 
 export default function TestErrorsPage() {
+  if (process.env.NODE_ENV === 'production') {
+    notFound();
+  }
   const trigger = (path: string) => {
     agent.get(path).catch(() => {});
   };

@@ -3,7 +3,9 @@ using StackExchange.Redis;
 
 namespace DevMeet.API.Shared.Extensions;
 
-internal sealed class RedisReadinessHealthCheck(IConnectionMultiplexer redis) : IHealthCheck
+internal sealed class RedisReadinessHealthCheck(
+    IConnectionMultiplexer redis,
+    ILogger<RedisReadinessHealthCheck> logger) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
@@ -14,11 +16,12 @@ internal sealed class RedisReadinessHealthCheck(IConnectionMultiplexer redis) : 
 
         try
         {
-            var latency = await redis.GetDatabase().PingAsync();
+            var latency = await redis.GetDatabase().PingAsync().WaitAsync(TimeSpan.FromSeconds(3), cancellationToken);
             return HealthCheckResult.Healthy($"Redis ping {latency.TotalMilliseconds:F1}ms.");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            logger.LogWarning(ex, "Redis readiness health check failed.");
             return HealthCheckResult.Unhealthy("Redis ping failed.");
         }
     }
@@ -34,7 +37,7 @@ public static class RedisExtensions
 
         if (!string.IsNullOrWhiteSpace(redisConnection))
         {
-            services.AddSingleton<IConnectionMultiplexer>(_ =>
+            var lazyMultiplexer = new Lazy<IConnectionMultiplexer>(() =>
             {
                 var options = ConfigurationOptions.Parse(redisConnection);
                 options.AbortOnConnectFail = false;
@@ -42,15 +45,17 @@ public static class RedisExtensions
                 return ConnectionMultiplexer.Connect(options);
             });
 
+            services.AddSingleton(_ => lazyMultiplexer.Value);
+
             services.AddStackExchangeRedisCache(options =>
             {
-                options.Configuration = redisConnection;
+                options.ConnectionMultiplexerFactory = () => Task.FromResult(lazyMultiplexer.Value);
                 options.InstanceName = "DevMeet:";
             });
 
             services.AddStackExchangeRedisOutputCache(options =>
             {
-                options.Configuration = redisConnection;
+                options.ConnectionMultiplexerFactory = () => Task.FromResult(lazyMultiplexer.Value);
                 options.InstanceName = "DevMeet:OutputCache:";
             });
 
@@ -62,7 +67,9 @@ public static class RedisExtensions
             services.AddSignalR()
                 .AddStackExchangeRedis(redisConnection, options =>
                 {
+                    options.Configuration.AbortOnConnectFail = false;
                     options.Configuration.ChannelPrefix = RedisChannel.Literal("DevMeet:SignalR");
+                    options.ConnectionFactory = _ => Task.FromResult(lazyMultiplexer.Value);
                 });
 
             services.AddHealthChecks()

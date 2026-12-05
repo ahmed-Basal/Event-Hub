@@ -1,19 +1,15 @@
-using System.Security.Claims;
 using System.Text.Json;
 using DevMeet.API;
 using DevMeet.API.Features.Comments;
-using DevMeet.API.Features.Identity;
 using DevMeet.API.Shared;
 using DevMeet.API.Shared.Extensions;
 using DevMeet.API.Shared.Options;
 using FastEndpoints;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.IdentityModel.Tokens;
 using Serilog;
 
 if (args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase))
@@ -69,7 +65,10 @@ if (exportIdx >= 0)
     await using var exportApp = exportBuilder.Build();
     exportApp.UseAuthentication();
     exportApp.UseAuthorization();
-    exportApp.UseFastEndpoints();
+    exportApp.UseFastEndpoints(c =>
+    {
+        c.Endpoints.Filter = ep => ep.EndpointType.Namespace != "DevMeet.API.Features.Diagnostics.Queries";
+    });
     exportApp.MapOpenApi();
 
     await exportApp.StartAsync();
@@ -103,52 +102,11 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         npgsql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorCodesToAdd: null);
     }));
 
-builder.Services.AddDataProtection().PersistKeysToDbContext<AppDbContext>();
+builder.Services.AddDataProtection()
+    .SetApplicationName("DevMeet.API")
+    .PersistKeysToDbContext<AppDbContext>();
 
-// Auth (Keycloak OIDC JWT Bearer + SignalR ?access_token support)
-var keycloakSection = builder.Configuration.GetSection(KeycloakOptions.SectionName);
-var keycloakAuthority = keycloakSection.GetValue<string>("Authority") ?? "http://localhost:8082/realms/reactivities";
-var keycloakAudience = keycloakSection.GetValue<string>("Audience") ?? "reactivities-api";
-var keycloakRequireHttps = keycloakSection.GetValue<bool>("RequireHttpsMetadata", defaultValue: false);
-var keycloakValidIssuer = keycloakSection.GetValue<string>("ValidIssuer") ?? keycloakAuthority;
-
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultScheme = "Keycloak";
-    options.DefaultAuthenticateScheme = "Keycloak";
-    options.DefaultChallengeScheme = "Keycloak";
-})
-.AddJwtBearer("Keycloak", opt =>
-{
-    opt.Authority = keycloakAuthority;
-    opt.Audience = keycloakAudience;
-    opt.RequireHttpsMetadata = keycloakRequireHttps;
-    opt.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuer = true,
-        ValidIssuer = keycloakValidIssuer,
-        ValidateAudience = !string.IsNullOrEmpty(keycloakAudience),
-        ValidAudiences = [keycloakAudience, "account"],
-        ValidateLifetime = true,
-        ClockSkew = TimeSpan.FromSeconds(30),
-        NameClaimType = "preferred_username",
-        RoleClaimType = ClaimTypes.Role
-    };
-
-    opt.Events = new JwtBearerEvents
-    {
-        OnMessageReceived = context =>
-        {
-            var accessToken = context.Request.Query["access_token"];
-            var path = context.HttpContext.Request.Path;
-            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/comments"))
-            {
-                context.Token = accessToken;
-            }
-            return Task.CompletedTask;
-        }
-    };
-});
+builder.Services.AddAppAuthentication(builder.Configuration, builder.Environment);
 
 // Web & Platform Services + Auto-Discovered Features
 builder.Services.AddFastEndpoints(o => o.Assemblies = [typeof(Program).Assembly]);
@@ -156,7 +114,8 @@ builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
-builder.Services.AddResponseCompression(opts => opts.EnableForHttps = true);
+builder.Services.AddSingleton<DevMeetMetrics>();
+builder.Services.AddResponseCompression();
 builder.Services.AddTransient<ExceptionMiddleware>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -170,7 +129,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 builder.Services.AddCorsPolicy(builder.Configuration);
-builder.Services.AddAppSecurityServices(builder.Configuration);
+builder.Services.AddAppSecurityServices(builder.Configuration, builder.Environment);
 builder.Services.AddAppHangfire(builder.Configuration);
 builder.Services.AddObservability(builder.Configuration);
 builder.Services.AddAppOpenApi(builder.Configuration);
@@ -207,14 +166,21 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 
 app.UseAppScalarDocumentation();
 app.UseAppCors();
-app.UseAppSecurity();
+app.UseAppSecurityHeaders();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.UseOutputCache();
 
 app.UseAppHangfire();
-app.UseFastEndpoints();
+app.UseFastEndpoints(c =>
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        c.Endpoints.Filter = ep => ep.EndpointType.Namespace != "DevMeet.API.Features.Diagnostics.Queries";
+    }
+});
 app.MapHub<CommentHub>("/comments");
 
 await app.ApplyDatabaseMigrationsAsync();

@@ -7,6 +7,7 @@ import {
   type KeycloakTokenResponse,
   PKCE_COOKIE_NAME,
   type PkceCookieData,
+  sanitizeReturnTo,
   setSessionCookie,
 } from '@/core/auth/bffSession';
 
@@ -47,7 +48,9 @@ export async function GET(request: NextRequest) {
   const tokens = (await tokenRes.json()) as KeycloakTokenResponse;
   const session = await createSessionWithBackendSync(tokens);
 
-  const response = NextResponse.redirect(new URL(pkce.returnTo || '/activities', origin));
+  const safeReturnTo = sanitizeReturnTo(pkce.returnTo);
+  const response = NextResponse.redirect(new URL(safeReturnTo, origin));
+  response.headers.set('Cache-Control', 'no-store, private');
   response.cookies.delete(PKCE_COOKIE_NAME);
   setSessionCookie(response, session, origin);
 

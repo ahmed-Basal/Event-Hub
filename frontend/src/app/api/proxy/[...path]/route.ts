@@ -7,15 +7,76 @@ import {
   refreshSessionIfNeeded,
   SESSION_COOKIE_NAME,
   setSessionCookie,
+  verifyCsrfOrigin,
 } from '@/core/auth/bffSession';
 
 type RouteContext = {
   params: Promise<{ path: string[] }>;
 };
 
+const ALLOWED_PREFIXES = new Set([
+  'activities',
+  'account',
+  'admin',
+  'profiles',
+  'notifications',
+  'payments',
+  'comments',
+  'home',
+  'audit',
+  'users',
+]);
+
+const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
+
+function buildSafeUpstreamUrl(segments: string[], search: string): string | null {
+  if (!Array.isArray(segments) || segments.length === 0) return null;
+
+  for (const seg of segments) {
+    if (!seg || seg === '.' || seg === '..' || seg.includes('/') || seg.includes('\\')) {
+      return null;
+    }
+  }
+
+  const first = segments[0].toLowerCase();
+  if (first === 'buggy' && process.env.NODE_ENV === 'production') {
+    return null;
+  }
+  if (!ALLOWED_PREFIXES.has(first) && first !== 'buggy') {
+    return null;
+  }
+  if (first === 'payments' && segments[1]?.toLowerCase() === 'webhook') {
+    return null;
+  }
+
+  const base = getInternalApiUrl();
+  const baseUrl = new URL(base.endsWith('/') ? base : `${base}/`);
+  const encodedPath = segments.map((s) => encodeURIComponent(s)).join('/');
+  const resolved = new URL(`${encodedPath}${search}`, baseUrl);
+
+  if (resolved.origin !== baseUrl.origin || !resolved.pathname.startsWith(baseUrl.pathname)) {
+    return null;
+  }
+
+  return resolved.toString();
+}
+
 async function handleProxy(request: NextRequest, context: RouteContext) {
+  const isMutating = request.method !== 'GET' && request.method !== 'HEAD';
+  if (isMutating && !verifyCsrfOrigin(request)) {
+    return NextResponse.json({ message: 'Forbidden: invalid request origin.' }, { status: 403 });
+  }
+
   const { path } = await context.params;
-  const targetUrl = `${getInternalApiUrl()}/${path.join('/')}${request.nextUrl.search}`;
+  const targetUrl = buildSafeUpstreamUrl(path, request.nextUrl.search);
+  if (!targetUrl) {
+    return NextResponse.json({ message: 'Forbidden API route.' }, { status: 403 });
+  }
+
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return NextResponse.json({ message: 'Request payload too large.' }, { status: 413 });
+  }
 
   const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   let activeSession: BffSessionData | null = null;
@@ -51,8 +112,10 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
     headers.set('authorization', `Bearer ${activeSession.accessToken}`);
   }
 
-  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
-  const body = hasBody ? await request.arrayBuffer() : undefined;
+  const body = isMutating ? await request.arrayBuffer() : undefined;
+  if (body && body.byteLength > MAX_BODY_BYTES) {
+    return NextResponse.json({ message: 'Request payload too large.' }, { status: 413 });
+  }
 
   try {
     const upstream = await fetch(targetUrl, {

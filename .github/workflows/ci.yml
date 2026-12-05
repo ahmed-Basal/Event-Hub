@@ -7,6 +7,13 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     name: Backend CI (.NET 11)
@@ -32,6 +39,9 @@ jobs:
 
       - name: Restore Dependencies
         run: dotnet restore backend/DevMeet.slnx
+
+      - name: Check Vulnerable NuGet Packages
+        run: dotnet list backend/DevMeet.slnx package --vulnerable --include-transitive
 
       - name: Build Solution (Release)
         run: dotnet build backend/DevMeet.slnx --no-restore --configuration Release
@@ -69,7 +79,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install Dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
 
       - name: Run Linter (ESLint)
         run: npm run lint
@@ -79,13 +89,6 @@ jobs:
 
       - name: Build Next.js App
         run: npm run build
-
-      - name: Upload Frontend Build Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dist
-          path: frontend/.next/
-          retention-days: 7
 
   docker-verification:
     name: Docker Build Verification
@@ -101,8 +104,8 @@ jobs:
 
       - name: Validate Docker Compose Configuration
         run: |
-          docker compose config -q
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
+          docker compose --env-file .env.example config -q
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.prod.yml config -q
 
       - name: Build API Container Image
         uses: docker/build-push-action@v6

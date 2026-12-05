@@ -4,6 +4,7 @@ using DevMeet.API.Features.Notifications;
 using DevMeet.API.Shared;
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace DevMeet.API.Features.Profiles.Commands;
 
@@ -57,7 +58,15 @@ public sealed class FollowToggleEndpoint(
         }
 
         db.UserFollowings.Add(UserFollowing.Create(observerId, target.Id));
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
+        {
+            await Send.OkAsync(ApiResponse<string>.Ok("Followed."), ct);
+            return;
+        }
 
         var observer = await db.Users.AsNoTracking()
             .Where(u => u.Id == observerId)
@@ -69,7 +78,7 @@ public sealed class FollowToggleEndpoint(
             NotificationType.NewFollower,
             $"{observer?.DisplayName ?? "Someone"} started following you.",
             observerId,
-            $"/profiles/{observer?.UserName}",
+            string.IsNullOrWhiteSpace(observer?.UserName) ? null : $"/profiles/{observer.UserName}",
             ct);
 
         await Send.OkAsync(ApiResponse<string>.Ok("Followed."), ct);

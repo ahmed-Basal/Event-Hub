@@ -1,3 +1,4 @@
+using System.Net;
 using DevMeet.API.Features.Activities;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Features.Notifications;
@@ -70,11 +71,14 @@ public static class TicketFulfillment
         if (!string.IsNullOrWhiteSpace(user?.Email))
         {
             var title = activity?.Title ?? "DevMeet Event";
+            var safeName = WebUtility.HtmlEncode(user.DisplayName);
+            var safeTitle = WebUtility.HtmlEncode(title);
+            var safeCode = WebUtility.HtmlEncode(order.CheckInCode ?? string.Empty);
             var html = $"""
                 <div style="font-family:Inter,sans-serif;background:#0A0E1A;color:#FFFFFF;padding:32px;border-radius:16px;">
                     <h2 style="color:#6366F1;">Your Ticket is Confirmed!</h2>
-                    <p style="color:#94A3B8;">Hi {user.DisplayName}, thank you for registering for <strong>{title}</strong>.</p>
-                    <p style="color:#E2E8F0;font-size:18px;">Check-in / QR Code: <strong style="color:#10B981;">{order.CheckInCode}</strong></p>
+                    <p style="color:#94A3B8;">Hi {safeName}, thank you for registering for <strong>{safeTitle}</strong>.</p>
+                    <p style="color:#E2E8F0;font-size:18px;">Check-in / QR Code: <strong style="color:#10B981;">{safeCode}</strong></p>
                     <p style="color:#94A3B8;">Present this code to the event organizer at the venue.</p>
                 </div>
                 """;

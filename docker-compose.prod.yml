@@ -3,42 +3,99 @@
 #
 # Key differences from local dev:
 # - Dedicated one-shot `migrate` service runs EF Core migrations once (`--migrate-only`) before API starts
-# - API sets ApplyMigrationsOnStartup=false, Seeding__Enabled=false, DisableHttpsRedirection=true, ASPNETCORE_ENVIRONMENT=Production
-# - Keycloak runs `start` (not `start-dev`)
-# - Internal infra ports (postgres, seq, jaeger, prometheus) are not published to host
+# - API sets ApplyMigrationsOnStartup=false, Seeding__Enabled=false, ASPNETCORE_ENVIRONMENT=Production
+# - Keycloak runs `start` with realm-export.prod.json (no hardcoded dev users) & strict hostname
+# - Internal infra ports are unpublished (`!reset []`) and Redis requires authentication
+# - Resource limits are applied across all services
 
 services:
   postgres:
-    ports: []
+    ports: !reset []
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.0"
 
   redis:
-    ports: []
+    ports: !reset []
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"
 
   seq:
-    ports: []
+    ports: !reset []
     environment:
       ACCEPT_EULA: "Y"
       SEQ_FIRSTRUN_NOAUTHENTICATION: "false"
+      SEQ_FIRSTRUN_ADMINPASSWORDHASH: ${SEQ_FIRSTRUN_ADMINPASSWORDHASH:?Set SEQ_FIRSTRUN_ADMINPASSWORDHASH in .env}
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.0"
 
   jaeger:
-    ports: []
+    ports: !reset []
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"
+
+  otel-collector:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
 
   prometheus:
-    ports: []
+    ports: !reset []
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"
 
   grafana:
+    ports: !reset []
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"
 
   keycloak:
+    ports: !reset []
     command: start --import-realm --http-enabled=true --proxy-headers=xforwarded
+    volumes:
+      - ./keycloak/realm-export.prod.json:/opt/keycloak/data/import/realm.json:ro
+      - ./keycloak/themes/devmeet:/opt/keycloak/themes/devmeet:ro
     environment:
-      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_HOST:?Set KEYCLOAK_PUBLIC_HOST in .env}
+      KC_HOSTNAME_STRICT: "true"
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.0"
 
   migrate:
     build:
@@ -54,14 +111,34 @@ services:
     restart: "no"
     networks:
       - reactivities-net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"
 
   api:
+    ports: !reset []
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ApplyMigrationsOnStartup: "false"
       Seeding__Enabled: "false"
       DisableHttpsRedirection: "true"
-      ForwardedHeaders__TrustAllProxies: "true"
+      ForwardedHeaders__TrustAllProxies: "false"
+      ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      Keycloak__RequireHttpsMetadata: "true"
+      Keycloak__ValidIssuer: ${KEYCLOAK_ISSUER:?Set KEYCLOAK_ISSUER in .env}
+      Cors__AllowedOrigins__0: ${APP_PUBLIC_URL:?Set APP_PUBLIC_URL in .env}
+      ClientAppUrl: ${APP_PUBLIC_URL:?Set APP_PUBLIC_URL in .env}
+      Seq__ServerUrl: http://seq:5341
+      Seq__ApiKey: ${SEQ_API_KEY:-}
+      Hangfire__DashboardUser: ${HANGFIRE_DASHBOARD_USER:?Set HANGFIRE_DASHBOARD_USER in .env}
+      Hangfire__DashboardPassword: ${HANGFIRE_DASHBOARD_PASSWORD:?Set HANGFIRE_DASHBOARD_PASSWORD in .env}
+      Resend__ApiKey: ${RESEND_API_KEY:-}
+      Resend__FromEmail: ${RESEND_FROM_EMAIL:-}
+      CloudinarySettings__CloudName: ${CLOUDINARY_CLOUD_NAME:-}
+      CloudinarySettings__ApiKey: ${CLOUDINARY_API_KEY:-}
+      CloudinarySettings__ApiSecret: ${CLOUDINARY_API_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -72,8 +149,22 @@ services:
       otel-collector:
         condition: service_started
       keycloak:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.0"
 
   client:
+    environment:
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:?Set APP_PUBLIC_URL in .env}
+      KEYCLOAK_ADMIN: ""
+      KEYCLOAK_ADMIN_PASSWORD: ""
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"

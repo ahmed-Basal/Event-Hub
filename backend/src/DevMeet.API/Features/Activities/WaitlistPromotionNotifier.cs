@@ -1,3 +1,4 @@
+using System.Net;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Features.Notifications;
 using Microsoft.EntityFrameworkCore;
@@ -41,10 +42,12 @@ public sealed class WaitlistPromotionNotifier(
 
         if (!string.IsNullOrWhiteSpace(promotedUser?.Email))
         {
+            var safeName = WebUtility.HtmlEncode(promotedUser.DisplayName);
+            var safeTitle = WebUtility.HtmlEncode(activityTitle);
             var html = $"""
                 <div style="font-family:Inter,sans-serif;background:#0A0E1A;color:#FFFFFF;padding:32px;border-radius:16px;">
                     <h2 style="color:#10B981;">You're off the waitlist!</h2>
-                    <p style="color:#94A3B8;">Hi {promotedUser.DisplayName}, a seat just opened up for <strong>{activityTitle}</strong> and your attendance is now confirmed.</p>
+                    <p style="color:#94A3B8;">Hi {safeName}, a seat just opened up for <strong>{safeTitle}</strong> and your attendance is now confirmed.</p>
                 </div>
                 """;
             emailDispatcher.EnqueueEmail(promotedUser.Email, $"Spot confirmed: {activityTitle}", html);

@@ -1,9 +1,1 @@
-export interface User {
-  id: string;
-  displayName: string;
-  username: string;
-  image?: string | null;
-  token?: string;
-  refreshToken?: string;
-  roles?: string[];
-}
+export type { AuthUser as User } from '@/core/auth/types';

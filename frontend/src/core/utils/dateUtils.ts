@@ -43,5 +43,7 @@ export function utcToLocalInputValue(utcIso: string): string {
  * Converts a local <input type="datetime-local" /> value into a UTC ISO string for the backend.
  */
 export function localInputToUtcIso(localValue: string): string {
-  return new Date(localValue).toISOString();
+  const d = new Date(localValue);
+  if (Number.isNaN(d.getTime())) return new Date().toISOString();
+  return d.toISOString();
 }

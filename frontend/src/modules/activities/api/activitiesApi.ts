@@ -8,7 +8,7 @@ export const activitiesApi = {
     return res.data;
   },
   details: async (id: string) => {
-    const res = await agent.get<ApiResponse<Activity>>(`/activities/${id}`);
+    const res = await agent.get<ApiResponse<Activity>>(`/activities/${encodeURIComponent(id)}`);
     return res.data.data;
   },
   create: async (payload: CreateActivityPayload) => {
@@ -16,15 +16,15 @@ export const activitiesApi = {
     return res.data.data;
   },
   update: async (id: string, payload: Partial<CreateActivityPayload>) => {
-    const res = await agent.put<ApiResponse<string>>(`/activities/${id}`, payload);
+    const res = await agent.put<ApiResponse<string>>(`/activities/${encodeURIComponent(id)}`, payload);
     return res.data.data;
   },
   delete: async (id: string) => {
-    const res = await agent.delete<ApiResponse<string>>(`/activities/${id}`);
+    const res = await agent.delete<ApiResponse<string>>(`/activities/${encodeURIComponent(id)}`);
     return res.data;
   },
   attend: async (id: string) => {
-    const res = await agent.post<ApiResponse<string>>(`/activities/${id}/attend`);
+    const res = await agent.post<ApiResponse<string>>(`/activities/${encodeURIComponent(id)}/attend`);
     return res.data.data;
   },
 };

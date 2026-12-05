@@ -14,6 +14,6 @@ export const metadata: Metadata = {
 
 export default async function ProfilePage({ params }: PageProps) {
   const { username } = await params;
-  const res = await serverFetch<UserProfile>(`/profiles/${username}`);
+  const res = await serverFetch<UserProfile>(`/profiles/${encodeURIComponent(username)}`);
   return <ProfilePageClient username={username} initialProfile={res?.data ?? null} />;
 }

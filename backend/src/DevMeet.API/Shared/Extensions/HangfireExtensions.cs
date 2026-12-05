@@ -68,9 +68,9 @@ public sealed class HangfireDashboardAuthorizationFilter : IDashboardAuthorizati
 
     private static bool FixedTimeEquals(string a, string b)
     {
-        var aBytes = Encoding.UTF8.GetBytes(a);
-        var bBytes = Encoding.UTF8.GetBytes(b);
-        return CryptographicOperations.FixedTimeEquals(aBytes, bBytes);
+        var aHash = SHA256.HashData(Encoding.UTF8.GetBytes(a));
+        var bHash = SHA256.HashData(Encoding.UTF8.GetBytes(b));
+        return CryptographicOperations.FixedTimeEquals(aHash, bHash);
     }
 }
 
@@ -131,7 +131,10 @@ public static class HangfireExtensions
         });
 
         var recurringJobs = app.Services.GetRequiredService<IRecurringJobManager>();
-        RecurringJobSetup.RegisterAll(recurringJobs);
+        foreach (var registrar in app.Services.GetServices<IRecurringJobRegistrar>())
+        {
+            registrar.Register(recurringJobs);
+        }
 
         return app;
     }

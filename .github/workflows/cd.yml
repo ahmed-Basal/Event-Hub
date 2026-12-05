@@ -10,9 +10,47 @@ permissions:
   contents: read
   packages: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  verify:
+    name: Verify Backend & Frontend Before Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK (11.0 Preview)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: 'preview'
+
+      - name: Run Backend Build & Unit Tests
+        run: |
+          dotnet restore backend/DevMeet.slnx
+          dotnet build backend/DevMeet.slnx --no-restore --configuration Release
+          dotnet test backend/tests/Core.Tests/Core.Tests.csproj --no-build --configuration Release
+
+      - name: Setup Node.js (v22)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Run Frontend Typecheck & Lint
+        working-directory: frontend
+        run: |
+          npm ci --legacy-peer-deps
+          npm run lint
+          npx tsc --noEmit
+
   publish-images:
     name: Build & Publish Docker Images to GHCR
+    needs: [ verify ]
     runs-on: ubuntu-latest
 
     steps:
@@ -53,8 +91,8 @@ jobs:
           push: true
           tags: ${{ steps.meta-api.outputs.tags }}
           labels: ${{ steps.meta-api.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
 
       # ── Build & Push UI Client Image ───────────────────────
       - name: Extract Docker Metadata (UI)
@@ -74,7 +112,10 @@ jobs:
           context: ./frontend
           file: frontend/Dockerfile
           push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:8085/api' }}
+            NEXT_PUBLIC_HUB_URL=${{ vars.NEXT_PUBLIC_HUB_URL || 'http://localhost:8085/comments' }}
           tags: ${{ steps.meta-ui.outputs.tags }}
           labels: ${{ steps.meta-ui.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=ui
+          cache-to: type=gha,scope=ui,mode=max

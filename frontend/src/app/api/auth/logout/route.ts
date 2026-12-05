@@ -3,29 +3,22 @@ import {
   type BffSessionData,
   decryptPayload,
   getKeycloakConfig,
-  getPublicOrigin,
   SESSION_COOKIE_NAME,
+  verifyCsrfOrigin,
 } from '@/core/auth/bffSession';
 
-export async function GET(request: NextRequest) {
-  const { publicIssuer, clientId } = getKeycloakConfig();
-  const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const session = cookie ? decryptPayload<BffSessionData>(cookie) : null;
-  const origin = getPublicOrigin(request);
-
-  const logoutUrl = new URL(`${publicIssuer}/protocol/openid-connect/logout`);
-  logoutUrl.searchParams.set('client_id', clientId);
-  logoutUrl.searchParams.set('post_logout_redirect_uri', `${origin}/login`);
-  if (session?.idToken) {
-    logoutUrl.searchParams.set('id_token_hint', session.idToken);
-  }
-
-  const response = NextResponse.redirect(logoutUrl);
-  response.cookies.delete(SESSION_COOKIE_NAME);
-  return response;
+export async function GET() {
+  return NextResponse.json(
+    { message: 'Method not allowed. Use POST to sign out.' },
+    { status: 405, headers: { Allow: 'POST', 'Cache-Control': 'no-store, private' } }
+  );
 }
 
 export async function POST(request: NextRequest) {
+  if (!verifyCsrfOrigin(request)) {
+    return NextResponse.json({ message: 'Forbidden: invalid request origin.' }, { status: 403 });
+  }
+
   const { internalIssuer, clientId } = getKeycloakConfig();
   const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = cookie ? decryptPayload<BffSessionData>(cookie) : null;
@@ -47,6 +40,7 @@ export async function POST(request: NextRequest) {
   }
 
   const response = NextResponse.json({ ok: true }, { status: 200 });
+  response.headers.set('Cache-Control', 'no-store, private');
   response.cookies.delete(SESSION_COOKIE_NAME);
   return response;
 }

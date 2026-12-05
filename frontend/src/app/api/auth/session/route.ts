@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
     authenticated: true,
     user: refreshed.session.user,
   });
+  response.headers.set('Cache-Control', 'no-store, private');
 
   if (refreshed.refreshed) {
     setSessionCookie(response, refreshed.session, getPublicOrigin(request));

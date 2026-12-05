@@ -22,7 +22,7 @@ interface HomeClientProps {
 export default function HomeClient({ activities }: HomeClientProps) {
   const { currentUser } = useAccount();
   const featuredActivity =
-    activities.find((a) => !a.isCancelled && new Date(a.date).getTime() > Date.now()) ??
+    activities.find((a) => !a.isCancelled) ??
     activities[0];
   const upcomingActivities = activities.slice(0, 6);
 

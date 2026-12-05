@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'react-toastify';
 import Link from 'next/link';
 import {
   Avatar,
@@ -38,8 +39,12 @@ export default function ActivityDetailsChat({
 
   const handleSubmit = async () => {
     if (!body.trim()) return;
-    await sendComment(body);
-    setBody('');
+    try {
+      await sendComment(body);
+      setBody('');
+    } catch {
+      toast.error('Failed to send comment. Please try again.');
+    }
   };
 
   return (

@@ -1,6 +1,7 @@
 using DevMeet.API.Features.Activities;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Features.Notifications;
+using DevMeet.API.Shared;
 using FastEndpoints;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,8 @@ public sealed class ProcessStripeWebhookEndpoint(
     IEmailDispatcher emailDispatcher,
     IWaitlistPromotionNotifier waitlistNotifier,
     IOutputCacheStore outputCache,
-    ILogger<ProcessStripeWebhookEndpoint> logger)
+    ILogger<ProcessStripeWebhookEndpoint> logger,
+    DevMeetMetrics? metrics = null)
     : EndpointWithoutRequest<StripeWebhookResponse>
 {
     public override void Configure()
@@ -57,13 +59,35 @@ public sealed class ProcessStripeWebhookEndpoint(
         switch (parsed.EventType)
         {
             case "checkout.session.completed":
+            case "checkout.session.async_payment_succeeded":
             {
+                if (!string.IsNullOrWhiteSpace(parsed.PaymentStatus) &&
+                    !string.Equals(parsed.PaymentStatus, "paid", StringComparison.OrdinalIgnoreCase))
+                {
+                    logger.LogInformation(
+                        "Deferring fulfillment for session {SessionId} with payment_status={PaymentStatus}.",
+                        parsed.SessionId,
+                        parsed.PaymentStatus);
+                    break;
+                }
+
                 var order = await FindOrderAsync(parsed, ct);
                 if (order is not null && order.Status == PaymentStatus.Pending)
                 {
                     order.MarkPaid(parsed.PaymentIntentId);
                     fulfilledOrder = order;
                     fulfilledActivity = await TicketFulfillment.ApplyPaidOrderToActivityAsync(db, order, ct);
+                }
+                else if (order is not null && order.Status == PaymentStatus.Failed)
+                {
+                    logger.LogCritical(
+                        "Paid checkout.session.completed received for expired/failed order {OrderId} (PaymentIntent={PaymentIntentId}). Initiating automatic refund.",
+                        order.Id,
+                        parsed.PaymentIntentId);
+                    if (!string.IsNullOrWhiteSpace(parsed.PaymentIntentId))
+                    {
+                        await paymentService.RefundPaymentAsync(parsed.PaymentIntentId, ct);
+                    }
                 }
                 break;
             }
@@ -78,6 +102,12 @@ public sealed class ProcessStripeWebhookEndpoint(
             }
             case "charge.refunded":
             {
+                if (!parsed.IsFullRefund)
+                {
+                    logger.LogInformation("Ignoring partial refund webhook {EventId}.", parsed.EventId);
+                    break;
+                }
+
                 TicketOrder? order = null;
                 if (!string.IsNullOrWhiteSpace(parsed.PaymentIntentId))
                 {
@@ -103,7 +133,14 @@ public sealed class ProcessStripeWebhookEndpoint(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
+        catch (DbUpdateException ex) when (
+            ex.InnerException is PostgresException { SqlState: "23505" } pgEx &&
+            (pgEx.ConstraintName is null || pgEx.ConstraintName.Contains("ProcessedWebhookEvents", StringComparison.OrdinalIgnoreCase)))
+        {
+            await Send.OkAsync(new StripeWebhookResponse(Received: true, Duplicate: true), ct);
+            return;
+        }
+        catch (DbUpdateConcurrencyException)
         {
             await Send.OkAsync(new StripeWebhookResponse(Received: true, Duplicate: true), ct);
             return;
@@ -111,12 +148,14 @@ public sealed class ProcessStripeWebhookEndpoint(
 
         if (fulfilledOrder is not null)
         {
+            metrics?.RecordPaymentOutcome("paid");
             await TicketFulfillment.SendPaidOrderSideEffectsAsync(
                 db, fulfilledOrder, fulfilledActivity, notifications, emailDispatcher, ct);
             await outputCache.EvictByTagAsync("activities", ct);
         }
         else if (refundedOrder is not null)
         {
+            metrics?.RecordPaymentOutcome("refunded");
             await TicketFulfillment.SendRefundedOrderSideEffectsAsync(
                 refundedOrder, refundedActivity, promotedUserId, notifications, waitlistNotifier, ct);
             await outputCache.EvictByTagAsync("activities", ct);

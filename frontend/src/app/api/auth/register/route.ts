@@ -6,10 +6,14 @@ import {
   getKeycloakAdminToken,
   getPublicOrigin,
   setSessionCookie,
+  verifyCsrfOrigin,
 } from '@/core/auth/bffSession';
 import { registerPayloadSchema } from '@modules/identity/schemas/authSchemas';
 
 export async function POST(request: NextRequest) {
+  if (!verifyCsrfOrigin(request)) {
+    return NextResponse.json({ message: 'Forbidden: invalid request origin.' }, { status: 403 });
+  }
   let rawBody: unknown;
   try {
     rawBody = await request.json();
@@ -53,7 +57,7 @@ export async function POST(request: NextRequest) {
           firstName,
           lastName,
           enabled: true,
-          emailVerified: true,
+          emailVerified: process.env.NODE_ENV !== 'production',
           credentials: [
             {
               type: 'password',
@@ -104,6 +108,7 @@ export async function POST(request: NextRequest) {
 
   const session = await createSessionWithBackendSync(grantResult.tokens);
   const response = NextResponse.json({ user: session.user }, { status: 201 });
+  response.headers.set('Cache-Control', 'no-store, private');
   setSessionCookie(response, session, getPublicOrigin(request));
   return response;
 }

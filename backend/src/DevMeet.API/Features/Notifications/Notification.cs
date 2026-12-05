@@ -14,7 +14,8 @@ public enum NotificationType
     TicketPurchased = 7,
     ActivityReminder = 8,
     WaitlistPromoted = 9,
-    TicketRefunded = 10
+    TicketRefunded = 10,
+    ActivityUpdated = 11
 }
 
 public sealed class Notification
@@ -41,13 +42,17 @@ public sealed class Notification
         ArgumentException.ThrowIfNullOrWhiteSpace(recipientId, nameof(recipientId));
         ArgumentException.ThrowIfNullOrWhiteSpace(message, nameof(message));
 
+        var trimmed = message.Trim();
+        if (trimmed.Length > 500)
+            trimmed = trimmed[..500];
+
         return new Notification
         {
             Id = string.IsNullOrWhiteSpace(id) ? Guid.NewGuid().ToString() : id.Trim(),
             RecipientId = recipientId.Trim(),
             ActorId = string.IsNullOrWhiteSpace(actorId) ? null : actorId.Trim(),
             Type = type,
-            Message = message.Trim(),
+            Message = trimmed,
             TargetUrl = string.IsNullOrWhiteSpace(targetUrl) ? null : targetUrl.Trim(),
             IsRead = false,
             CreatedAt = DateTimeOffset.UtcNow

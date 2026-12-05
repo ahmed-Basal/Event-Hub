@@ -5,3 +5,10 @@ node_modules
 .env.*
 !.env.example
 *.md
+e2e
+playwright-report
+test-results
+scripts
+playwright.config.ts
+*.tsbuildinfo
+.vscode

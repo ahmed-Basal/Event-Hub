@@ -8,6 +8,10 @@ import {
   Button,
   Checkbox,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControlLabel,
   Grid,
   LinearProgress,
@@ -34,7 +38,8 @@ import { format } from 'date-fns';
 import { toast } from 'react-toastify';
 import { adminApi } from '../api/adminApi';
 import type { AdminDashboardDto, AdminUserDto, AuditLogDto } from '../types';
-import { useAccount } from '@modules/identity';
+import { ACCOUNT_QUERY_KEY, useAccount } from '@modules/identity';
+import { formatUtcDateTime } from '@/core/utils/dateUtils';
 import { tokens } from '@/theme/tokens';
 
 const ALL_ROLES = ['Admin', 'Organizer', 'Moderator', 'User'] as const;
@@ -44,6 +49,11 @@ export default function AdminDashboardClient() {
   const { currentUser, isLoading: authLoading } = useAccount();
   const isAdmin = Boolean(currentUser?.roles?.includes('Admin'));
   const [tab, setTab] = useState(0);
+  const [pendingAction, setPendingAction] = useState<
+    | { type: 'refund'; orderId: string; title: string }
+    | { type: 'delete'; activityId: string; title: string }
+    | null
+  >(null);
 
   const { data: users = [], isLoading: usersLoading } = useQuery<AdminUserDto[]>({
     queryKey: ['admin', 'users'],
@@ -57,7 +67,7 @@ export default function AdminDashboardClient() {
     enabled: isAdmin,
   });
 
-  const { data: auditLogs = [] } = useQuery<AuditLogDto[]>({
+  const { data: auditLogs = [], isLoading: auditLoading } = useQuery<AuditLogDto[]>({
     queryKey: ['admin', 'audit-logs'],
     queryFn: () => adminApi.getAuditLogs(1, 50),
     enabled: isAdmin && tab === 3,
@@ -66,8 +76,11 @@ export default function AdminDashboardClient() {
   const updateRolesMutation = useMutation({
     mutationFn: ({ username, roles }: { username: string; roles: string[] }) =>
       adminApi.updateRoles(username, roles),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      if (variables.username === currentUser?.username) {
+        queryClient.invalidateQueries({ queryKey: ACCOUNT_QUERY_KEY });
+      }
       toast.success('User roles updated!');
     },
   });
@@ -311,11 +324,18 @@ export default function AdminDashboardClient() {
                                   <Checkbox
                                     size="small"
                                     checked={checked}
-                                    disabled={updateRolesMutation.isPending}
+                                    disabled={
+                                      updateRolesMutation.isPending ||
+                                      (role === 'Admin' && checked && u.username === currentUser?.username)
+                                    }
                                     onChange={() => {
                                       const next = checked
                                         ? u.roles.filter((r) => r !== role)
                                         : [...u.roles, role];
+                                      if (next.length === 0) {
+                                        toast.warning('A user must have at least one role.');
+                                        return;
+                                      }
                                       updateRolesMutation.mutate({ username: u.username, roles: next });
                                     }}
                                   />
@@ -403,7 +423,13 @@ export default function AdminDashboardClient() {
                             variant="outlined"
                             color="secondary"
                             disabled={refundMutation.isPending}
-                            onClick={() => refundMutation.mutate(order.id)}
+                            onClick={() =>
+                              setPendingAction({
+                                type: 'refund',
+                                orderId: order.id,
+                                title: order.activityTitle,
+                              })
+                            }
                           >
                             Refund
                           </Button>
@@ -472,7 +498,13 @@ export default function AdminDashboardClient() {
                           variant="outlined"
                           color="secondary"
                           disabled={deleteActivityMutation.isPending}
-                          onClick={() => deleteActivityMutation.mutate(act.id)}
+                          onClick={() =>
+                            setPendingAction({
+                              type: 'delete',
+                              activityId: act.id,
+                              title: act.title,
+                            })
+                          }
                         >
                           Delete
                         </Button>
@@ -498,7 +530,13 @@ export default function AdminDashboardClient() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {auditLogs.length === 0 ? (
+                {auditLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={5} align="center" sx={{ py: 4, color: tokens.textSecondary }}>
+                      Loading audit logs...
+                    </TableCell>
+                  </TableRow>
+                ) : auditLogs.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} align="center" sx={{ py: 4, color: tokens.textSecondary }}>
                       No audit events recorded yet.
@@ -508,7 +546,7 @@ export default function AdminDashboardClient() {
                   auditLogs.map((log) => (
                     <TableRow key={log.id} hover>
                       <TableCell sx={{ color: tokens.textSecondary, whiteSpace: 'nowrap' }}>
-                        {format(new Date(log.timestampUtc), 'dd MMM yyyy HH:mm:ss')}
+                        {formatUtcDateTime(log.timestampUtc, 'dd MMM yyyy HH:mm:ss')}
                       </TableCell>
                       <TableCell sx={{ fontWeight: 600 }}>
                         {log.actorUsername || log.actorUserId}
@@ -534,6 +572,38 @@ export default function AdminDashboardClient() {
           </TableContainer>
         )}
       </Paper>
+
+      <Dialog open={Boolean(pendingAction)} onClose={() => setPendingAction(null)}>
+        <DialogTitle>
+          {pendingAction?.type === 'refund' ? 'Confirm Ticket Refund' : 'Confirm Activity Deletion'}
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            {pendingAction?.type === 'refund'
+              ? `Are you sure you want to issue a full refund for "${pendingAction.title}"?`
+              : `Are you sure you want to permanently delete "${pendingAction?.title}"?`}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPendingAction(null)}>Cancel</Button>
+          <Button
+            color="secondary"
+            variant="contained"
+            disabled={refundMutation.isPending || deleteActivityMutation.isPending}
+            onClick={() => {
+              if (!pendingAction) return;
+              if (pendingAction.type === 'refund') {
+                refundMutation.mutate(pendingAction.orderId);
+              } else {
+                deleteActivityMutation.mutate(pendingAction.activityId);
+              }
+              setPendingAction(null);
+            }}
+          >
+            Confirm
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

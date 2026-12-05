@@ -29,7 +29,8 @@ public sealed class StreamNotificationsEndpoint(SseNotificationBroker broker)
             return;
         }
 
-        HttpContext.Response.Headers.CacheControl = "no-cache";
+        HttpContext.Response.Headers.CacheControl = "no-store, no-cache";
+        HttpContext.Response.Headers["Referrer-Policy"] = "no-referrer";
         HttpContext.Response.Headers["X-Accel-Buffering"] = "no";
 
         await TypedResults.ServerSentEvents(StreamEventsAsync(userId, ct)).ExecuteAsync(HttpContext);
@@ -41,24 +42,28 @@ public sealed class StreamNotificationsEndpoint(SseNotificationBroker broker)
     {
         yield return new SseItem<NotificationDto?>(null, eventType: "connected");
 
-        var enumerator = broker.SubscribeAsync(userId, ct).GetAsyncEnumerator(ct);
+        using var streamCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var enumerator = broker.SubscribeAsync(userId, streamCts.Token).GetAsyncEnumerator(streamCts.Token);
         Task<bool>? moveNextTask = null;
 
         try
         {
             moveNextTask = enumerator.MoveNextAsync().AsTask();
 
-            while (!ct.IsCancellationRequested)
+            while (!streamCts.IsCancellationRequested)
             {
-                var heartbeatTask = Task.Delay(HeartbeatInterval, ct);
+                using var heartbeatCts = CancellationTokenSource.CreateLinkedTokenSource(streamCts.Token);
+                var heartbeatTask = Task.Delay(HeartbeatInterval, heartbeatCts.Token);
                 var completed = await Task.WhenAny(moveNextTask, heartbeatTask);
 
                 if (completed == heartbeatTask)
                 {
-                    if (ct.IsCancellationRequested) yield break;
+                    if (streamCts.IsCancellationRequested) yield break;
                     yield return new SseItem<NotificationDto?>(null, eventType: "ping");
                     continue;
                 }
+
+                await heartbeatCts.CancelAsync();
 
                 bool hasItem;
                 try
@@ -78,6 +83,8 @@ public sealed class StreamNotificationsEndpoint(SseNotificationBroker broker)
         }
         finally
         {
+            await streamCts.CancelAsync();
+
             if (moveNextTask is not null)
             {
                 try { await moveNextTask; }

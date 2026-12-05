@@ -49,6 +49,7 @@ public sealed class GetAuditLogsEndpoint(AppDbContext db)
         var totalCount = await query.CountAsync(ct);
         var items = await query
             .OrderByDescending(l => l.TimestampUtc)
+            .ThenByDescending(l => l.Id)
             .Skip((page - 1) * size)
             .Take(size)
             .Select(l => new AuditLogDto(

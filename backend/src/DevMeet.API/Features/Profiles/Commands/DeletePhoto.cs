@@ -19,13 +19,14 @@ public sealed class DeletePhotoEndpoint(
 {
     public override void Configure()
     {
-        Delete("/api/profiles/{photoId}/photos");
+        Delete("/api/profiles/photos", "/api/profiles/{photoId}/photos");
     }
 
     public override async Task HandleAsync(DeletePhotoRequest req, CancellationToken ct)
     {
         var userId = currentUser.UserId;
-        var photo = await db.Photos.FirstOrDefaultAsync(p => p.Id == req.PhotoId && p.UserId == userId, ct);
+        var decodedPhotoId = Uri.UnescapeDataString(req.PhotoId ?? string.Empty);
+        var photo = await db.Photos.FirstOrDefaultAsync(p => p.Id == decodedPhotoId && p.UserId == userId, ct);
 
         if (photo is null)
         {
@@ -39,7 +40,16 @@ public sealed class DeletePhotoEndpoint(
             return;
         }
 
-        await photoAccessor.DeletePhotoAsync(photo.Id, ct);
+        var deleteResult = await photoAccessor.DeletePhotoAsync(photo.Id, ct);
+        if (string.IsNullOrWhiteSpace(deleteResult))
+        {
+            await Send.ResponseAsync(
+                ApiResponse<string>.Fail(HttpStatusCode.BadGateway, "Failed to delete photo from storage provider."),
+                502,
+                ct);
+            return;
+        }
+
         db.Photos.Remove(photo);
         await db.SaveChangesAsync(ct);
 

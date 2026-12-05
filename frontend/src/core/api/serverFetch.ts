@@ -4,7 +4,6 @@ import {
   type BffSessionData,
   decryptPayload,
   getInternalApiUrl,
-  refreshSessionIfNeeded,
   SESSION_COOKIE_NAME,
 } from '@/core/auth/bffSession';
 
@@ -21,11 +20,8 @@ export async function serverFetch<T>(path: string): Promise<ApiResponse<T> | nul
 
     if (sessionCookie) {
       const parsed = decryptPayload<BffSessionData>(sessionCookie);
-      if (parsed) {
-        const active = await refreshSessionIfNeeded(parsed);
-        if (active?.session.accessToken) {
-          accessToken = active.session.accessToken;
-        }
+      if (parsed?.accessToken && parsed.expiresAt > Date.now() + 5_000) {
+        accessToken = parsed.accessToken;
       }
     }
 

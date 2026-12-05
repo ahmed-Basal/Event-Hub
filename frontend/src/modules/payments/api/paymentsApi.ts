@@ -13,7 +13,7 @@ export const paymentsApi = {
   checkout: async (activityId: string, idempotencyKey?: string) => {
     const key = idempotencyKey || crypto.randomUUID();
     const res = await agent.post<{ succeeded: boolean; data: CheckoutSessionResult }>(
-      `/payments/checkout/${activityId}`,
+      `/payments/checkout/${encodeURIComponent(activityId)}`,
       null,
       {
         headers: {
@@ -24,7 +24,7 @@ export const paymentsApi = {
     return res.data.data;
   },
   sandboxComplete: async (orderId: string) => {
-    const res = await agent.post(`/payments/sandbox-complete/${orderId}`);
+    const res = await agent.post(`/payments/sandbox-complete/${encodeURIComponent(orderId)}`);
     return res.data;
   },
   getOrderStatus: async (orderId: string) => {

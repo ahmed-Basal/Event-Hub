@@ -2,7 +2,6 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
-COPY DevMeet.slnx ./
 COPY src/DevMeet.API/DevMeet.API.csproj src/DevMeet.API/
 
 RUN dotnet restore src/DevMeet.API/DevMeet.API.csproj
@@ -22,8 +21,9 @@ COPY --from=build /app/publish .
 RUN chown -R $APP_UID:$APP_UID /app
 USER $APP_UID
 
-ENV ASPNETCORE_ENVIRONMENT=Docker
+ENV ASPNETCORE_ENVIRONMENT=Production
 ENV ASPNETCORE_HTTP_PORTS=8080
 
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD wget -qO- http://localhost:8080/health/ready || exit 1
 ENTRYPOINT ["dotnet", "DevMeet.API.dll"]

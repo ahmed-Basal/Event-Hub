@@ -7,13 +7,17 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+    spike_limit_mib: 50
   batch:
     timeout: 2s
     send_batch_size: 512
   resource:
     attributes:
       - key: deployment.environment
-        value: docker
+        value: ${env:DEPLOYMENT_ENVIRONMENT:-docker}
         action: upsert
 
 exporters:
@@ -30,5 +34,5 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [resource, batch]
+      processors: [memory_limiter, resource, batch]
       exporters: [otlp/jaeger, otlphttp/seq]
