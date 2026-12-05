@@ -10,13 +10,40 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Npgsql;
 using Serilog;
+
+static string? NormalizePostgresConnectionString(string? raw)
+{
+    if (string.IsNullOrWhiteSpace(raw)) return raw;
+    if (!raw.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
+        !raw.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        return raw;
+
+    var uri = new Uri(raw);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    var builder = new NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = uri.AbsolutePath.TrimStart('/'),
+        Username = Uri.UnescapeDataString(userInfo[0]),
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
+        SslMode = SslMode.Require
+    };
+
+    if (string.IsNullOrWhiteSpace(builder.Database))
+        builder.Database = "postgres";
+
+    return builder.ConnectionString;
+}
 
 if (args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase))
 {
     var migrateBuilder = Host.CreateApplicationBuilder(args);
-    var cs = migrateBuilder.Configuration.GetConnectionString("DefaultConnection")
-        ?? migrateBuilder.Configuration.GetSection("ConnectionStrings:DefaultConnection").Value;
+    var cs = NormalizePostgresConnectionString(
+        migrateBuilder.Configuration.GetConnectionString("DefaultConnection")
+        ?? migrateBuilder.Configuration.GetSection("ConnectionStrings:DefaultConnection").Value);
 
     migrateBuilder.Services.AddDbContext<AppDbContext>(options =>
         options.UseNpgsql(cs, npgsql =>
@@ -92,8 +119,14 @@ builder.Services.AddOptions<ApiSettings>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? builder.Configuration.GetSection("ConnectionStrings:DefaultConnection").Value;
+var connectionString = NormalizePostgresConnectionString(
+    builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? builder.Configuration.GetSection("ConnectionStrings:DefaultConnection").Value);
+
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Configuration["ConnectionStrings:DefaultConnection"] = connectionString;
+}
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString, npgsql =>
