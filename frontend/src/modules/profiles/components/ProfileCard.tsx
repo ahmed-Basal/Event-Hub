@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import {
-  Avatar,
   Box,
   Card,
   CardContent,
@@ -12,6 +11,7 @@ import {
 } from '@mui/material';
 import { Person as PersonIcon } from '@mui/icons-material';
 import { tokens } from '@/theme/tokens';
+import UserAvatar from '@/ui/UserAvatar';
 
 interface ProfileCardProps {
   username: string;
@@ -50,12 +50,13 @@ export default function ProfileCard({
       }}
     >
       <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1.5 }}>
-        <Avatar
-          src={image || '/images/user.png'}
-          alt={displayName}
+        <UserAvatar
+          src={image}
+          name={displayName}
           sx={{
             width: 88,
             height: 88,
+            fontSize: '1.6rem',
             border: `2px solid ${following ? tokens.teal : tokens.primary}`,
           }}
         />

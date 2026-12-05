@@ -23,7 +23,7 @@ public static class DbSeeder
                     email: "admin@test.com",
                     displayName: "Admin User",
                     bio: "DevMeet platform administrator.",
-                    picture: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=300",
+                    picture: null,
                     roles: [AppRoles.Admin, AppRoles.Organizer, AppRoles.User]),
                 AppUser.Create(
                     id: SeedConstants.Users.SaraId,
@@ -31,7 +31,7 @@ public static class DbSeeder
                     email: "sara@test.com",
                     displayName: "Sara Hassan",
                     bio: "Cloud & .NET community organizer in Cairo.",
-                    picture: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300",
+                    picture: null,
                     roles: [AppRoles.Organizer, AppRoles.User]),
                 AppUser.Create(
                     id: SeedConstants.Users.OmarId,
@@ -39,7 +39,7 @@ public static class DbSeeder
                     email: "omar@test.com",
                     displayName: "Omar Khaled",
                     bio: "Frontend architect & React Alexandria lead.",
-                    picture: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300",
+                    picture: null,
                     roles: [AppRoles.Organizer, AppRoles.User]),
                 AppUser.Create(
                     id: SeedConstants.Users.BobId,
@@ -47,22 +47,13 @@ public static class DbSeeder
                     email: "bob@test.com",
                     displayName: "Bob Smith",
                     bio: "Full-stack developer exploring AI & distributed systems.",
-                    picture: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300",
+                    picture: null,
                     roles: [AppRoles.User])
             };
 
             db.Users.AddRange(users);
             await db.SaveChangesAsync(ct);
             logger.LogInformation("Seeded {Count} users.", users.Length);
-        }
-
-        if (!await db.Photos.AnyAsync(ct))
-        {
-            db.Photos.AddRange(
-                Photo.Create("photo-seed-sara", "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300", SeedConstants.Users.SaraId, isMain: true),
-                Photo.Create("photo-seed-omar", "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300", SeedConstants.Users.OmarId, isMain: true),
-                Photo.Create("photo-seed-bob", "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300", SeedConstants.Users.BobId, isMain: true));
-            await db.SaveChangesAsync(ct);
         }
 
         if (!await db.UserFollowings.AnyAsync(ct))
@@ -87,7 +78,7 @@ public static class DbSeeder
                 venue: "The Greek Campus, Downtown",
                 latitude: 30.0444,
                 longitude: 31.2357,
-                image: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800",
+                image: "/images/categoryImages/backend.jpg",
                 level: "Intermediate",
                 tags: ["dotnet", "vsa", "hangfire"],
                 id: SeedConstants.Activities.DotNetCairoId,
@@ -105,7 +96,7 @@ public static class DbSeeder
                 venue: "Bibliotheca Alexandrina Conference Center",
                 latitude: 31.2089,
                 longitude: 29.9092,
-                image: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=800",
+                image: "/images/categoryImages/frontend.jpg",
                 level: "All Levels",
                 tags: ["react", "nextjs", "typescript"],
                 id: SeedConstants.Activities.ReactAlexId,
@@ -122,7 +113,7 @@ public static class DbSeeder
                 venue: "Smart Village Tech Hub",
                 latitude: 30.0715,
                 longitude: 31.0169,
-                image: "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=800",
+                image: "/images/categoryImages/dataanalysis.jpg",
                 level: "Advanced",
                 tags: ["ai", "llm", "python"],
                 id: SeedConstants.Activities.AiWorkshopId,
@@ -141,7 +132,7 @@ public static class DbSeeder
                 venue: "Creativa Innovation Hub",
                 latitude: 30.0296,
                 longitude: 31.2088,
-                image: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800",
+                image: "/images/categoryImages/devops.jpg",
                 level: "Intermediate",
                 tags: ["otel", "docker", "kubernetes"],
                 id: SeedConstants.Activities.CloudSummitId,
@@ -159,7 +150,7 @@ public static class DbSeeder
                 venue: "Maadi Tech Loft",
                 latitude: 29.9602,
                 longitude: 31.2569,
-                image: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=800",
+                image: "/images/categoryImages/cybersecurity.jpg",
                 level: "All Levels",
                 tags: ["security", "keycloak", "oauth"],
                 id: SeedConstants.Activities.SecurityMeetupId,
@@ -176,7 +167,7 @@ public static class DbSeeder
                 venue: "Zamalek Coworking Space",
                 latitude: 30.0609,
                 longitude: 31.2197,
-                image: "https://images.unsplash.com/photo-1515187029135-18ee286d815b?w=800",
+                image: "/images/categoryImages/culture.jpg",
                 level: "All Levels",
                 tags: ["architecture", "coffee", "networking"],
                 id: SeedConstants.Activities.UpcomingReminderId,

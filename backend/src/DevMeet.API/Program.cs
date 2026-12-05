@@ -46,19 +46,41 @@ if (args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase))
         ?? migrateBuilder.Configuration.GetSection("ConnectionStrings:DefaultConnection").Value);
 
     migrateBuilder.Services.AddDbContext<AppDbContext>(options =>
-        options.UseNpgsql(cs, npgsql =>
+    {
+        if (DatabaseExtensions.IsSqlServerConnection(migrateBuilder.Configuration, cs))
         {
-            npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
-            npgsql.EnableRetryOnFailure(3, TimeSpan.FromSeconds(5), null);
-        }));
+            options.UseSqlServer(cs, sql =>
+            {
+                sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+                sql.EnableRetryOnFailure(3, TimeSpan.FromSeconds(5), null);
+            });
+        }
+        else
+        {
+            options.UseNpgsql(cs, npgsql =>
+            {
+                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+                npgsql.EnableRetryOnFailure(3, TimeSpan.FromSeconds(5), null);
+            });
+        }
+    });
 
     using var migrateHost = migrateBuilder.Build();
     await using var scope = migrateHost.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseMigrator");
-    logger.LogInformation("Running --migrate-only against PostgreSQL...");
-    await db.Database.MigrateAsync();
-    logger.LogInformation("EF Core migrations completed successfully.");
+    if (db.Database.IsSqlServer())
+    {
+        logger.LogInformation("Running --migrate-only against Azure SQL Server...");
+        await db.Database.EnsureCreatedAsync();
+        logger.LogInformation("Azure SQL Server schema created/verified successfully.");
+    }
+    else
+    {
+        logger.LogInformation("Running --migrate-only against PostgreSQL...");
+        await db.Database.MigrateAsync();
+        logger.LogInformation("EF Core migrations completed successfully.");
+    }
     return;
 }
 
@@ -126,11 +148,24 @@ if (!string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(connectionString, npgsql =>
+{
+    if (DatabaseExtensions.IsSqlServerConnection(builder.Configuration, connectionString))
     {
-        npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
-        npgsql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorCodesToAdd: null);
-    }));
+        options.UseSqlServer(connectionString, sql =>
+        {
+            sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+            sql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorNumbersToAdd: null);
+        });
+    }
+    else
+    {
+        options.UseNpgsql(connectionString, npgsql =>
+        {
+            npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+            npgsql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorCodesToAdd: null);
+        });
+    }
+});
 
 builder.Services.AddDataProtection()
     .SetApplicationName("DevMeet.API")

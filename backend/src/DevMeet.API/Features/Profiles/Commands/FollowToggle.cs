@@ -3,6 +3,7 @@ using DevMeet.API.Features.Identity;
 using DevMeet.API.Features.Notifications;
 using DevMeet.API.Shared;
 using FastEndpoints;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -62,7 +63,9 @@ public sealed class FollowToggleEndpoint(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
+        catch (DbUpdateException ex) when (
+            ex.InnerException is PostgresException { SqlState: "23505" } ||
+            ex.InnerException is SqlException { Number: 2601 or 2627 })
         {
             await Send.OkAsync(ApiResponse<string>.Ok("Followed."), ct);
             return;

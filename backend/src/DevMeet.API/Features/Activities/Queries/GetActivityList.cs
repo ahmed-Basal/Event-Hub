@@ -83,12 +83,24 @@ public sealed class GetActivityListEndpoint(
                 .Replace("%", @"\%")
                 .Replace("_", @"\_");
             var pattern = $"%{escaped}%";
-            query = query.Where(a =>
-                EF.Functions.ILike(a.Title, pattern, @"\") ||
-                EF.Functions.ILike(a.Description, pattern, @"\") ||
-                EF.Functions.ILike(a.City, pattern, @"\") ||
-                EF.Functions.ILike(a.Venue, pattern, @"\") ||
-                EF.Functions.ILike(a.Category, pattern, @"\"));
+            if (db.Database.IsNpgsql())
+            {
+                query = query.Where(a =>
+                    EF.Functions.ILike(a.Title, pattern, @"\") ||
+                    EF.Functions.ILike(a.Description, pattern, @"\") ||
+                    EF.Functions.ILike(a.City, pattern, @"\") ||
+                    EF.Functions.ILike(a.Venue, pattern, @"\") ||
+                    EF.Functions.ILike(a.Category, pattern, @"\"));
+            }
+            else
+            {
+                query = query.Where(a =>
+                    EF.Functions.Like(a.Title, pattern, @"\") ||
+                    EF.Functions.Like(a.Description, pattern, @"\") ||
+                    EF.Functions.Like(a.City, pattern, @"\") ||
+                    EF.Functions.Like(a.Venue, pattern, @"\") ||
+                    EF.Functions.Like(a.Category, pattern, @"\"));
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(req.City) && !req.City.Equals("all", StringComparison.OrdinalIgnoreCase))

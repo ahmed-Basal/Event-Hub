@@ -18,6 +18,9 @@ public sealed record OrderStatusDto(
     string Id,
     string OrderId,
     string ActivityId,
+    string ActivityTitle,
+    decimal Amount,
+    string Currency,
     string Status,
     bool IsPaid,
     string? CheckInCode,
@@ -88,10 +91,18 @@ public sealed class GetOrderStatusEndpoint(
             }
         }
 
+        var activityTitle = await db.Activities.AsNoTracking()
+            .Where(a => a.Id == order.ActivityId)
+            .Select(a => a.Title)
+            .FirstOrDefaultAsync(ct) ?? "Event Ticket";
+
         await Send.OkAsync(ApiResponse<OrderStatusDto>.Ok(new OrderStatusDto(
             order.Id,
             order.Id,
             order.ActivityId,
+            activityTitle,
+            order.Amount,
+            order.Currency,
             order.Status.ToString(),
             order.Status == PaymentStatus.Paid,
             order.CheckInCode,

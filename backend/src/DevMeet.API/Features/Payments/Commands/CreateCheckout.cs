@@ -4,6 +4,7 @@ using DevMeet.API.Features.Activities;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Shared;
 using FastEndpoints;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -96,7 +97,16 @@ public sealed class CreateCheckoutEndpoint(
             {
                 await db.Database.ExecuteSqlInterpolatedAsync(
                     $"SELECT pg_advisory_xact_lock(hashtext({activity.Id}))", ct);
+            }
+            else if (db.Database.IsSqlServer())
+            {
+                var lockKey = $"checkout:{activity.Id}";
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"EXEC sp_getapplock @Resource = {lockKey}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000", ct);
+            }
 
+            if (db.Database.IsNpgsql() || db.Database.IsSqlServer())
+            {
                 activity = await db.Activities.AsNoTracking()
                     .Include(a => a.Attendees)
                     .FirstOrDefaultAsync(a => a.Id == activity.Id, ct);
@@ -195,7 +205,9 @@ public sealed class CreateCheckoutEndpoint(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" } && scopeKey is not null)
+        catch (DbUpdateException ex) when (
+            (ex.InnerException is PostgresException { SqlState: "23505" } ||
+             ex.InnerException is SqlException { Number: 2601 or 2627 }) && scopeKey is not null)
         {
             db.ChangeTracker.Clear();
             var existing = await db.IdempotencyRecords.AsNoTracking()

@@ -4,6 +4,7 @@ using DevMeet.API.Features.Notifications;
 using DevMeet.API.Shared;
 using FastEndpoints;
 using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -134,8 +135,10 @@ public sealed class ProcessStripeWebhookEndpoint(
             await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex) when (
-            ex.InnerException is PostgresException { SqlState: "23505" } pgEx &&
-            (pgEx.ConstraintName is null || pgEx.ConstraintName.Contains("ProcessedWebhookEvents", StringComparison.OrdinalIgnoreCase)))
+            (ex.InnerException is PostgresException { SqlState: "23505" } pgEx &&
+             (pgEx.ConstraintName is null || pgEx.ConstraintName.Contains("ProcessedWebhookEvents", StringComparison.OrdinalIgnoreCase))) ||
+            (ex.InnerException is SqlException { Number: 2601 or 2627 } sqlEx &&
+             sqlEx.Message.Contains("ProcessedWebhookEvents", StringComparison.OrdinalIgnoreCase)))
         {
             await Send.OkAsync(new StripeWebhookResponse(Received: true, Duplicate: true), ct);
             return;

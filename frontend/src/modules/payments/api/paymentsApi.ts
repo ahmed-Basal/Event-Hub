@@ -5,6 +5,9 @@ import type { CheckInTicketResult, CheckoutSessionResult, MyOrderDto } from '../
 export interface OrderStatusResult {
   orderId: string;
   activityId: string;
+  activityTitle: string;
+  amount: number;
+  currency: string;
   status: string;
   isPaid: boolean;
   paidAt?: string | null;

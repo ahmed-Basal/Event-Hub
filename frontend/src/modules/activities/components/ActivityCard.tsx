@@ -17,7 +17,7 @@ import {
   CalendarToday as CalendarTodayIcon,
   LocationOn as LocationOnIcon,
 } from '@mui/icons-material';
-import { formatActivityPrice, getCategoryImage, type Activity } from '@modules/activities';
+import { formatActivityPrice, getAvailabilityInfo, getCategoryImage, type Activity } from '@modules/activities';
 import { formatLocalDateTime, formatUtcDateTime } from '@/core/utils/dateUtils';
 import { useBookmarks } from '@modules/activities';
 import { tokens } from '@/theme/tokens';
@@ -43,6 +43,7 @@ export default function ActivityCard({ activity, currentUsername }: ActivityCard
     currentUsername && activity.attendees.some((a) => a.username === currentUsername)
   );
   const cover = getCategoryImage(activity.category, activity.image);
+  const availability = getAvailabilityInfo(activity);
 
   return (
     <Card
@@ -112,6 +113,19 @@ export default function ActivityCard({ activity, currentUsername }: ActivityCard
               fontWeight: 800,
             }}
           />
+          {availability.spotsLeft !== null && (
+            <Chip
+              label={availability.label}
+              size="small"
+              sx={{
+                bgcolor: availability.isFull ? 'rgba(239, 68, 68, 0.88)' : 'rgba(10, 14, 26, 0.84)',
+                color: availability.isFull ? '#FFFFFF' : tokens.textPrimary,
+                border: `1px solid ${availability.isFull ? tokens.accent : tokens.borderHover}`,
+                fontSize: '0.68rem',
+                fontWeight: 700,
+              }}
+            />
+          )}
         </Box>
 
         <IconButton

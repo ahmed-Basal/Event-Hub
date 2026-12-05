@@ -42,7 +42,8 @@ public sealed class CreateActivityValidator : Validator<CreateActivityRequest>
             .Must(url =>
                 (Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
                  (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)) ||
-                (url!.StartsWith("/api/proxy/profiles/photos/", StringComparison.Ordinal) &&
+                ((url!.StartsWith("/api/proxy/profiles/photos/", StringComparison.Ordinal) ||
+                  url.StartsWith("/images/", StringComparison.Ordinal)) &&
                  !url.Contains("..", StringComparison.Ordinal) &&
                  !url.Contains('\\', StringComparison.Ordinal) &&
                  !url.Any(char.IsWhiteSpace)))

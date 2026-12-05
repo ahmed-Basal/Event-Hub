@@ -4,6 +4,21 @@ namespace DevMeet.API.Shared.Extensions;
 
 public static class DatabaseExtensions
 {
+    public static bool IsSqlServerConnection(IConfiguration config, string? connectionString)
+    {
+        var provider = config["DatabaseProvider"];
+        if (string.Equals(provider, "SqlServer", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(provider, "AzureSql", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return false;
+
+        return connectionString.Contains("database.windows.net", StringComparison.OrdinalIgnoreCase)
+            || connectionString.Contains("Server=tcp:", StringComparison.OrdinalIgnoreCase)
+            || connectionString.Contains("Initial Catalog=", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static async Task ApplyDatabaseMigrationsAsync(this WebApplication app, CancellationToken ct = default)
     {
         var shouldMigrate = app.Configuration.GetValue<bool>(
@@ -23,8 +38,16 @@ public static class DatabaseExtensions
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseMigrations");
 
-        await db.Database.MigrateAsync(ct);
-        logger.LogInformation("Database migrations applied cleanly.");
+        if (db.Database.IsSqlServer())
+        {
+            await db.Database.EnsureCreatedAsync(ct);
+            logger.LogInformation("Azure SQL Server schema ensured cleanly.");
+        }
+        else
+        {
+            await db.Database.MigrateAsync(ct);
+            logger.LogInformation("Database migrations applied cleanly.");
+        }
     }
 
     public static async Task RunDatabaseSeedingAsync(this WebApplication app, CancellationToken ct = default)

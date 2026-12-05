@@ -5,6 +5,7 @@ using DevMeet.API.Shared.Options;
 using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.PostgreSql;
+using Hangfire.SqlServer;
 
 namespace DevMeet.API.Shared.Extensions;
 
@@ -93,17 +94,35 @@ public static class HangfireExtensions
             return services;
         }
 
-        services.AddHangfire(cfg => cfg
-            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-            .UseSimpleAssemblyNameTypeSerializer()
-            .UseRecommendedSerializerSettings()
-            .UsePostgreSqlStorage(
-                pg => pg.UseNpgsqlConnection(connectionString),
-                new PostgreSqlStorageOptions
+        var useSqlServer = DatabaseExtensions.IsSqlServerConnection(config, connectionString);
+
+        services.AddHangfire(cfg =>
+        {
+            cfg.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                .UseSimpleAssemblyNameTypeSerializer()
+                .UseRecommendedSerializerSettings();
+
+            if (useSqlServer)
+            {
+                cfg.UseSqlServerStorage(connectionString, new SqlServerStorageOptions
                 {
                     SchemaName = options.SchemaName,
-                    PrepareSchemaIfNecessary = true
-                }));
+                    PrepareSchemaIfNecessary = true,
+                    QueuePollInterval = TimeSpan.FromSeconds(15),
+                    SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5)
+                });
+            }
+            else
+            {
+                cfg.UsePostgreSqlStorage(
+                    pg => pg.UseNpgsqlConnection(connectionString),
+                    new PostgreSqlStorageOptions
+                    {
+                        SchemaName = options.SchemaName,
+                        PrepareSchemaIfNecessary = true
+                    });
+            }
+        });
 
         services.AddHangfireServer(server =>
         {

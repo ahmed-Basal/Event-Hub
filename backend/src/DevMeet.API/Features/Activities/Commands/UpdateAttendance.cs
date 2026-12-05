@@ -63,7 +63,16 @@ public sealed class UpdateAttendanceEndpoint(
             {
                 await db.Database.ExecuteSqlInterpolatedAsync(
                     $"SELECT pg_advisory_xact_lock(hashtext({activity.Id}))", ct);
+            }
+            else if (db.Database.IsSqlServer())
+            {
+                var lockKey = $"activity:{activity.Id}";
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"EXEC sp_getapplock @Resource = {lockKey}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000", ct);
+            }
 
+            if (db.Database.IsNpgsql() || db.Database.IsSqlServer())
+            {
                 db.ChangeTracker.Clear();
                 activity = await db.Activities
                     .Include(a => a.Attendees)

@@ -32,5 +32,32 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        if (Database.IsSqlServer())
+        {
+            // Replace PostgreSQL xmin concurrency token with SQL Server rowversion
+            modelBuilder.Entity<Activity>().Ignore("xmin");
+            modelBuilder.Entity<Activity>().Property<byte[]>("RowVersion").IsRowVersion();
+
+            modelBuilder.Entity<TicketOrder>().Ignore("xmin");
+            modelBuilder.Entity<TicketOrder>().Property<byte[]>("RowVersion").IsRowVersion();
+            modelBuilder.Entity<TicketOrder>().Property(o => o.StripeSessionId).HasMaxLength(255);
+            modelBuilder.Entity<TicketOrder>().Property(o => o.StripePaymentIntentId).HasMaxLength(255);
+
+            // SQL Server cannot index nvarchar(max); ensure all indexed string properties have a max length
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                foreach (var index in entityType.GetIndexes())
+                {
+                    foreach (var prop in index.Properties)
+                    {
+                        if (prop.ClrType == typeof(string) && prop.GetMaxLength() is null)
+                        {
+                            prop.SetMaxLength(450);
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -17,7 +17,12 @@ public static class AuthenticationExtensions
     {
         var keycloakSection = configuration.GetSection(KeycloakOptions.SectionName);
         var keycloakAuthority = keycloakSection.GetValue<string>("Authority") ?? "http://localhost:8082/realms/reactivities";
-        var keycloakAudience = keycloakSection.GetValue<string>("Audience") ?? "reactivities-api";
+        var rawAudience = keycloakSection.GetValue<string>("Audience");
+        var keycloakAudience = rawAudience is null
+            ? "reactivities-api"
+            : string.Equals(rawAudience, "none", StringComparison.OrdinalIgnoreCase)
+                ? string.Empty
+                : rawAudience;
         var defaultRequireHttps = !(env.IsDevelopment() || env.IsEnvironment("Docker") || env.IsEnvironment("Testing"));
         var keycloakRequireHttps = keycloakSection.GetValue<bool?>("RequireHttpsMetadata") ?? defaultRequireHttps;
         var keycloakValidIssuer = keycloakSection.GetValue<string>("ValidIssuer") ?? keycloakAuthority;

@@ -95,8 +95,11 @@ public sealed class StripePaymentService(
         if (!IsStripeConfigured || _client.Value is null)
         {
             var sandboxSessionId = $"cs_sandbox_{order.Id}";
-            var sep = successUrl.Contains('?') ? '&' : '?';
-            var sandboxUrl = $"{successUrl}{sep}orderId={Uri.EscapeDataString(order.Id)}&sandbox=true";
+            var checkoutBase = successUrl.EndsWith("/payment/success", StringComparison.OrdinalIgnoreCase)
+                ? $"{successUrl[..^"/payment/success".Length]}/payment/checkout"
+                : successUrl;
+            var sep = checkoutBase.Contains('?') ? '&' : '?';
+            var sandboxUrl = $"{checkoutBase}{sep}orderId={Uri.EscapeDataString(order.Id)}";
             return new CheckoutSessionResult(order.Id, sandboxSessionId, sandboxUrl, IsSandbox: true);
         }
 

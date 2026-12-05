@@ -11,7 +11,7 @@ import {
   LocationOn as LocationOnIcon,
 } from '@mui/icons-material';
 import { format } from 'date-fns';
-import { formatActivityPrice, getCategoryImage, type Activity } from '@modules/activities';
+import { formatActivityPrice, getAvailabilityInfo, getCategoryImage, type Activity } from '@modules/activities';
 import { formatLocalDateTime, formatUtcDateTime } from '@/core/utils/dateUtils';
 import { tokens } from '@/theme/tokens';
 
@@ -54,6 +54,7 @@ export default function FeaturedEventCard({ activity }: { activity: Activity }) 
     : 'Date to be announced';
 
   const cover = getCategoryImage(activity.category, activity.image);
+  const availability = getAvailabilityInfo(activity);
 
   return (
     <Box
@@ -191,6 +192,14 @@ export default function FeaturedEventCard({ activity }: { activity: Activity }) 
                   {activity.venue}, {activity.city}
                 </Typography>
               </Box>
+              {availability.spotsLeft !== null && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <ConfirmationNumberIcon sx={{ fontSize: 16, color: availability.isFull ? tokens.accent : tokens.gold }} />
+                  <Typography variant="caption" fontWeight={700} color={availability.isFull ? tokens.accent : tokens.teal}>
+                    {availability.label}
+                  </Typography>
+                </Box>
+              )}
             </Box>
 
             {activity.tags?.length > 0 && (

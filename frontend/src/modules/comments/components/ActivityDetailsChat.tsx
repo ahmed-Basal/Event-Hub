@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { toast } from 'react-toastify';
 import Link from 'next/link';
 import {
-  Avatar,
   Box,
   Button,
   Card,
@@ -21,6 +20,7 @@ import {
 } from '@mui/icons-material';
 import { formatDistanceToNow } from 'date-fns';
 import { tokens } from '@/theme/tokens';
+import UserAvatar from '@/ui/UserAvatar';
 import { useComments } from '@modules/comments';
 import { useAccount } from '@modules/identity';
 
@@ -88,10 +88,10 @@ export default function ActivityDetailsChat({
       <CardContent sx={{ p: 3 }}>
         {isLoggedIn ? (
           <Box sx={{ display: 'flex', gap: 2, mb: 3 }}>
-            <Avatar
-              src={currentUser?.image || '/images/user.png'}
-              alt={currentUser?.displayName || 'You'}
-              sx={{ width: 40, height: 40, border: `1.5px solid ${tokens.primary}` }}
+            <UserAvatar
+              src={currentUser?.image}
+              name={currentUser?.displayName || 'You'}
+              sx={{ width: 40, height: 40, fontSize: '0.85rem', border: `1.5px solid ${tokens.primary}` }}
             />
             <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1.2 }}>
               <TextField
@@ -167,14 +167,16 @@ export default function ActivityDetailsChat({
                     border: `1px solid ${tokens.border}`,
                   }}
                 >
-                  <Avatar
+                  <UserAvatar
                     component={Link}
                     href={`/profiles/${comment.username}`}
-                    src={comment.image || '/images/user.png'}
-                    alt={comment.displayName}
+                    src={comment.image}
+                    name={comment.displayName}
                     sx={{
                       width: 38,
                       height: 38,
+                      fontSize: '0.82rem',
+                      textDecoration: 'none',
                       border: `1.5px solid ${isHost ? tokens.primary : tokens.border}`,
                     }}
                   />

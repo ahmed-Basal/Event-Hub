@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using DevMeet.API.Shared.Options;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 using OpenTelemetry.Metrics;
@@ -44,19 +45,28 @@ internal sealed class PostgresReadinessHealthCheck(
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(TimeSpan.FromSeconds(3));
+            cts.CancelAfter(TimeSpan.FromSeconds(5));
 
-            await using var conn = new NpgsqlConnection(connectionString);
-            await conn.OpenAsync(cts.Token);
-            await using var cmd = new NpgsqlCommand("SELECT 1;", conn);
-            await cmd.ExecuteScalarAsync(cts.Token);
+            if (DatabaseExtensions.IsSqlServerConnection(configuration, connectionString))
+            {
+                await using var conn = new SqlConnection(connectionString);
+                await conn.OpenAsync(cts.Token);
+                await using var cmd = new SqlCommand("SELECT 1;", conn);
+                await cmd.ExecuteScalarAsync(cts.Token);
+                return HealthCheckResult.Healthy("Azure SQL Server connection verified.");
+            }
+
+            await using var pgConn = new NpgsqlConnection(connectionString);
+            await pgConn.OpenAsync(cts.Token);
+            await using var pgCmd = new NpgsqlCommand("SELECT 1;", pgConn);
+            await pgCmd.ExecuteScalarAsync(cts.Token);
 
             return HealthCheckResult.Healthy("PostgreSQL connection verified.");
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "PostgreSQL readiness health check failed.");
-            return HealthCheckResult.Unhealthy("PostgreSQL readiness check failed.");
+            logger.LogWarning(ex, "Database readiness health check failed.");
+            return HealthCheckResult.Unhealthy("Database readiness check failed.");
         }
     }
 }

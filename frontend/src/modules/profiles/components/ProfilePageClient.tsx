@@ -9,7 +9,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
-  Avatar,
   Box,
   Button,
   Card,
@@ -38,6 +37,7 @@ import { ACCOUNT_QUERY_KEY, useAccount } from '@modules/identity';
 import { getCategoryImage } from '@modules/activities';
 import type { UserProfile } from '@modules/profiles';
 import { tokens } from '@/theme/tokens';
+import UserAvatar from '@/ui/UserAvatar';
 import ProfileCard from './ProfileCard';
 
 const PhotoUploadWidget = dynamic(() => import('./PhotoUploadWidget'), {
@@ -187,12 +187,13 @@ export default function ProfilePageClient({ username, initialProfile }: Props) {
         <Grid container spacing={3} alignItems="center">
           <Grid size={{ xs: 12, md: 8 }}>
             <Stack direction="row" spacing={3} alignItems="center">
-              <Avatar
-                src={profile.image || '/images/user.png'}
-                alt={profile.displayName}
+              <UserAvatar
+                src={profile.image}
+                name={profile.displayName}
                 sx={{
                   width: 128,
                   height: 128,
+                  fontSize: '2.4rem',
                   border: `3px solid ${tokens.primary}`,
                   boxShadow: tokens.shadowPrimary,
                 }}

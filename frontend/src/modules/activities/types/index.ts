@@ -84,6 +84,31 @@ export function formatActivityPrice(price?: number | null, currency?: string | n
   return `${price} ${code.toUpperCase()}`;
 }
 
+export function getAvailabilityInfo(activity: Pick<Activity, 'maxCapacity' | 'attendees' | 'waitlistCount'>) {
+  if (!activity.maxCapacity || activity.maxCapacity <= 0) {
+    return {
+      label: 'Open Spots',
+      spotsLeft: null as number | null,
+      isFull: false,
+    };
+  }
+  const spotsLeft = Math.max(0, activity.maxCapacity - activity.attendees.length);
+  if (spotsLeft === 0) {
+    return {
+      label: activity.waitlistCount && activity.waitlistCount > 0
+        ? `Sold Out • ${activity.waitlistCount} waitlisted`
+        : 'Sold Out • Waitlist',
+      spotsLeft: 0,
+      isFull: true,
+    };
+  }
+  return {
+    label: `${spotsLeft} ${spotsLeft === 1 ? 'ticket' : 'tickets'} left`,
+    spotsLeft,
+    isFull: false,
+  };
+}
+
 export const ACTIVITY_CATEGORIES = [
   { label: 'Backend', value: 'backend' },
   { label: 'Frontend', value: 'frontend' },

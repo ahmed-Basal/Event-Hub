@@ -2,6 +2,7 @@ using System.Net;
 using DevMeet.API.Features.Notifications;
 using DevMeet.API.Shared;
 using FastEndpoints;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -63,7 +64,9 @@ public sealed class GetCurrentUserEndpoint(
                 await db.SaveChangesAsync(ct);
                 isNewUser = true;
             }
-            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
+            catch (DbUpdateException ex) when (
+                ex.InnerException is PostgresException { SqlState: "23505" } ||
+                ex.InnerException is SqlException { Number: 2601 or 2627 })
             {
                 db.ChangeTracker.Clear();
                 user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);

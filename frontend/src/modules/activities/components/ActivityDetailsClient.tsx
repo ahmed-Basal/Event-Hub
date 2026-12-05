@@ -7,7 +7,6 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Avatar,
   Box,
   Button,
   Card,
@@ -36,9 +35,10 @@ import {
   Place as PlaceIcon,
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
-import { activitiesApi, formatActivityPrice, getCategoryImage, type Activity } from '@modules/activities';
+import { activitiesApi, formatActivityPrice, getAvailabilityInfo, getCategoryImage, type Activity } from '@modules/activities';
 import { paymentsApi, type CheckInTicketResult } from '@modules/payments';
 import { useAccount } from '@modules/identity';
+import UserAvatar from '@/ui/UserAvatar';
 import { formatLocalDateTime, formatUtcDateTime } from '@/core/utils/dateUtils';
 import { tokens } from '@/theme/tokens';
 import { ActivityDetailsChat } from '@modules/comments';
@@ -146,6 +146,7 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
   );
   const coverSrc = getCategoryImage(activity.category, activity.image);
   const priceLabel = formatActivityPrice(activity.price, activity.currency);
+  const availability = getAvailabilityInfo(activity);
 
   return (
     <Grid container spacing={3}>
@@ -268,12 +269,14 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                       <Button
                         variant="contained"
                         color="primary"
-                        disabled={checkoutMutation.isPending || activity.isCancelled}
+                        disabled={checkoutMutation.isPending || activity.isCancelled || availability.isFull}
                         onClick={() => checkoutMutation.mutate()}
                       >
-                        {checkoutMutation.isPending
-                          ? 'Redirecting to Checkout...'
-                          : `Buy Ticket (${priceLabel})`}
+                        {availability.isFull
+                          ? 'Sold Out'
+                          : checkoutMutation.isPending
+                            ? 'Redirecting to Checkout...'
+                            : `Buy Ticket (${priceLabel})`}
                       </Button>
                     ) : (
                       <Button
@@ -282,7 +285,13 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                         disabled={attendMutation.isPending || activity.isCancelled}
                         onClick={() => attendMutation.mutate()}
                       >
-                        {isGoing ? 'Cancel Attendance' : 'Join Free Event'}
+                        {isGoing
+                          ? 'Cancel Attendance'
+                          : activity.isWaitlisted
+                            ? 'Leave Waitlist'
+                            : availability.isFull
+                              ? 'Join Waitlist'
+                              : 'Join Free Event'}
                       </Button>
                     )}
                   </Box>
@@ -363,6 +372,11 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
               {activity.attendees.length}{' '}
               {activity.attendees.length === 1 ? 'person' : 'people'} going
             </Typography>
+            {activity.maxCapacity && (
+              <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.9)', fontWeight: 600 }}>
+                {availability.label} (Capacity: {activity.maxCapacity})
+              </Typography>
+            )}
           </Box>
 
           <List sx={{ p: 1.5 }}>
@@ -392,9 +406,9 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                 }
               >
                 <ListItemAvatar>
-                  <Avatar
-                    src={attendee.image || '/images/user.png'}
-                    alt={attendee.displayName}
+                  <UserAvatar
+                    src={attendee.image}
+                    name={attendee.displayName}
                     sx={{
                       width: 48,
                       height: 48,

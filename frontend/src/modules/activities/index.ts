@@ -10,6 +10,7 @@ export {
   ACTIVITY_CURRENCIES,
   ACTIVITY_LEVELS,
   formatActivityPrice,
+  getAvailabilityInfo,
   getCategoryImage,
 } from './types';
 export type {

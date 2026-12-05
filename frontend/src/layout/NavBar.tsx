@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   AppBar,
-  Avatar,
   Box,
   Button,
   Container,
@@ -31,6 +30,7 @@ import {
 import { tokens } from '@/theme/tokens';
 import { useAccount } from '@modules/identity';
 import { NotificationBell } from '@modules/notifications';
+import UserAvatar from '@/ui/UserAvatar';
 
 export default function NavBar() {
   const pathname = usePathname();
@@ -206,10 +206,10 @@ export default function NavBar() {
                     '&:hover': { borderColor: tokens.borderHover },
                   }}
                 >
-                  <Avatar
-                    src={currentUser.image || '/images/user.png'}
-                    alt={currentUser.displayName}
-                    sx={{ width: 30, height: 30, border: `1.5px solid ${tokens.primary}` }}
+                  <UserAvatar
+                    src={currentUser.image}
+                    name={currentUser.displayName}
+                    sx={{ width: 30, height: 30, fontSize: '0.75rem', border: `1.5px solid ${tokens.primary}` }}
                   />
                   <Typography
                     variant="body2"
