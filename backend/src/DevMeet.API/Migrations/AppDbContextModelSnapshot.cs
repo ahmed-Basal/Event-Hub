@@ -465,6 +465,28 @@ namespace DevMeet.API.Migrations
                     b.ToTable("Photos", (string)null);
                 });
 
+            modelBuilder.Entity("DevMeet.API.Features.Profiles.StoredPhoto", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StoredPhotos", (string)null);
+                });
+
             modelBuilder.Entity("DevMeet.API.Features.Profiles.UserFollowing", b =>
                 {
                     b.Property<string>("ObserverId")

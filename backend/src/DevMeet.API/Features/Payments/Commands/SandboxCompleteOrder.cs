@@ -30,7 +30,7 @@ public sealed class SandboxCompleteOrderEndpoint(
 
     public override async Task HandleAsync(SandboxCompleteOrderRequest req, CancellationToken ct)
     {
-        if ((!env.IsDevelopment() && !env.IsEnvironment("Testing")) || paymentService.IsStripeConfigured)
+        if (paymentService.IsStripeConfigured)
         {
             await Send.ForbiddenAsync(ct);
             return;
@@ -42,6 +42,14 @@ public sealed class SandboxCompleteOrderEndpoint(
         if (order is null)
         {
             await Send.ResponseAsync(ApiResponse<string>.Fail(HttpStatusCode.NotFound, "Order not found."), 404, ct);
+            return;
+        }
+
+        // In Production (when Stripe is not configured), only allow completing orders explicitly created in sandbox mode.
+        var isSandboxOrder = order.StripeSessionId?.StartsWith("cs_sandbox_", StringComparison.Ordinal) == true;
+        if (!env.IsDevelopment() && !env.IsEnvironment("Testing") && !isSandboxOrder)
+        {
+            await Send.ForbiddenAsync(ct);
             return;
         }
 

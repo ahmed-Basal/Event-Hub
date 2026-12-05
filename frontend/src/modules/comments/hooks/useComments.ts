@@ -21,9 +21,36 @@ export function useComments(activityId: string, enabled: boolean) {
     setComments([]);
     setIsConnected(false);
 
-    if (!activityId || !enabled) return;
+    if (!activityId) return;
 
     let disposed = false;
+
+    const fetchComments = async () => {
+      try {
+        const res = await agent.get<ApiResponse<ChatComment[]>>(
+          `/comments/${encodeURIComponent(activityId)}`
+        );
+        if (!disposed && Array.isArray(res.data?.data)) {
+          setComments(res.data.data);
+        }
+      } catch {
+        // Ignore initial load error
+      }
+    };
+
+    fetchComments();
+
+    if (!enabled) {
+      return () => {
+        disposed = true;
+      };
+    }
+
+    const pollTimer = setInterval(() => {
+      if (connectionRef.current?.state !== HubConnectionState.Connected) {
+        fetchComments();
+      }
+    }, 10_000);
 
     const connection = new HubConnectionBuilder()
       .withUrl(`${HUB_URL}?activityId=${encodeURIComponent(activityId)}`, {
@@ -80,6 +107,7 @@ export function useComments(activityId: string, enabled: boolean) {
 
     return () => {
       disposed = true;
+      clearInterval(pollTimer);
       connectionRef.current = null;
       connection.stop().catch(() => {});
     };
@@ -87,11 +115,31 @@ export function useComments(activityId: string, enabled: boolean) {
 
   const sendComment = useCallback(
     async (body: string) => {
-      const conn = connectionRef.current;
-      if (!conn || conn.state !== HubConnectionState.Connected || !body.trim()) return;
+      const trimmed = body.trim();
+      if (!trimmed) return;
       setIsSending(true);
       try {
-        await conn.invoke('SendComment', { activityId, body: body.trim() });
+        const conn = connectionRef.current;
+        if (conn && conn.state === HubConnectionState.Connected) {
+          try {
+            await conn.invoke('SendComment', { activityId, body: trimmed });
+            return;
+          } catch {
+            // Fall back to REST endpoint if SignalR invoke fails
+          }
+        }
+
+        const res = await agent.post<ApiResponse<ChatComment>>(
+          `/comments/${encodeURIComponent(activityId)}`,
+          { body: trimmed }
+        );
+        const created = res.data?.data;
+        if (created) {
+          setComments((prev) => {
+            if (prev.some((c) => c.id === created.id)) return prev;
+            return [created, ...prev];
+          });
+        }
       } finally {
         setIsSending(false);
       }

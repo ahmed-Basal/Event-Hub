@@ -37,7 +37,11 @@ public sealed class GetFollowingsEndpoint(
             return;
         }
 
-        var targetIds = req.Predicate.Equals("following", StringComparison.OrdinalIgnoreCase)
+        var isFollowingPredicate =
+            req.Predicate.Equals("following", StringComparison.OrdinalIgnoreCase) ||
+            req.Predicate.Equals("followings", StringComparison.OrdinalIgnoreCase);
+
+        var targetIds = isFollowingPredicate
             ? await db.UserFollowings.AsNoTracking()
                 .Where(f => f.ObserverId == userId)
                 .Select(f => f.TargetId)

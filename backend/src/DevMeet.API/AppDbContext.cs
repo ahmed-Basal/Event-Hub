@@ -20,6 +20,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ActivityWaitlistEntry> ActivityWaitlistEntries => Set<ActivityWaitlistEntry>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Photo> Photos => Set<Photo>();
+    public DbSet<StoredPhoto> StoredPhotos => Set<StoredPhoto>();
     public DbSet<UserFollowing> UserFollowings => Set<UserFollowing>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<TicketOrder> TicketOrders => Set<TicketOrder>();

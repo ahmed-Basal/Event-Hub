@@ -72,15 +72,15 @@ export default function ActivityDetailsChat({
             <DotIcon
               sx={{
                 fontSize: '10px !important',
-                color: `${isConnected ? tokens.teal : tokens.textMuted} !important`,
+                color: `${isConnected || isLoggedIn ? tokens.teal : tokens.textMuted} !important`,
               }}
             />
           }
-          label={isConnected ? 'SignalR Live' : isLoggedIn ? 'Connecting...' : 'Sign in to chat'}
+          label={isConnected ? 'SignalR Live' : isLoggedIn ? 'Live' : 'Sign in to chat'}
           sx={{
-            bgcolor: isConnected ? `${tokens.teal}1a` : 'rgba(255,255,255,0.05)',
-            color: isConnected ? tokens.teal : tokens.textSecondary,
-            border: `1px solid ${isConnected ? `${tokens.teal}44` : tokens.border}`,
+            bgcolor: isConnected || isLoggedIn ? `${tokens.teal}1a` : 'rgba(255,255,255,0.05)',
+            color: isConnected || isLoggedIn ? tokens.teal : tokens.textSecondary,
+            border: `1px solid ${isConnected || isLoggedIn ? `${tokens.teal}44` : tokens.border}`,
           }}
         />
       </Box>
@@ -113,7 +113,7 @@ export default function ActivityDetailsChat({
                   variant="contained"
                   size="small"
                   endIcon={<SendIcon sx={{ fontSize: 16 }} />}
-                  disabled={!body.trim() || isSending || !isConnected}
+                  disabled={!body.trim() || isSending}
                   onClick={handleSubmit}
                 >
                   {isSending ? 'Sending...' : 'Post Comment'}

@@ -1,4 +1,5 @@
 using System.Net;
+using DevMeet.API.Features.Notifications;
 using DevMeet.API.Shared;
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,8 @@ public sealed class GetCurrentUserEndpoint(
     ICurrentUser currentUser,
     AppDbContext db,
     IHostEnvironment env,
-    IUserRoleCache roleCache)
+    IUserRoleCache roleCache,
+    INotificationService notifications)
     : EndpointWithoutRequest<ApiResponse<UserResponseDto>>
 {
     public override void Configure()
@@ -40,6 +42,7 @@ public sealed class GetCurrentUserEndpoint(
         var roles = currentUser.Roles;
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        var isNewUser = false;
 
         if (user is null && (env.IsDevelopment() || env.IsEnvironment("Docker") || env.IsEnvironment("Testing")))
         {
@@ -58,6 +61,7 @@ public sealed class GetCurrentUserEndpoint(
             try
             {
                 await db.SaveChangesAsync(ct);
+                isNewUser = true;
             }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
             {
@@ -71,6 +75,35 @@ public sealed class GetCurrentUserEndpoint(
         {
             user.SyncFromKeycloak(username, email, displayName, roles.Count > 0 ? roles : null);
             await db.SaveChangesAsync(ct);
+        }
+
+        // Bootstrap first real (non-seeded) registered user as Admin + Organizer if no real Admin exists yet.
+        if (!SeedConstants.Users.AllIds.Contains(user.Id) && !user.Roles.Contains(AppRoles.Admin))
+        {
+            var realUsers = await db.Users.AsNoTracking()
+                .Where(u => !SeedConstants.Users.AllIds.Contains(u.Id))
+                .ToListAsync(ct);
+
+            var anyRealAdminExists = realUsers.Any(u => u.Roles.Contains(AppRoles.Admin));
+            if (!anyRealAdminExists)
+            {
+                user.SetRoles([AppRoles.Admin, AppRoles.Organizer, AppRoles.User]);
+                await db.SaveChangesAsync(ct);
+                await roleCache.InvalidateAsync(user.Id, ct);
+            }
+        }
+
+        // Send a real-time Welcome notification once per real user.
+        if (isNewUser || !await db.Notifications.AsNoTracking()
+                .AnyAsync(n => n.RecipientId == user.Id && n.Type == NotificationType.System, ct))
+        {
+            await notifications.SendAsync(
+                user.Id,
+                NotificationType.System,
+                $"Welcome to DevMeet Egypt, {user.DisplayName}! Explore upcoming Cairo & Alexandria tech meetups or host your own.",
+                actorId: null,
+                targetUrl: "/activities",
+                ct);
         }
 
         var dto = new UserResponseDto(

@@ -21,9 +21,7 @@ export const profilesApi = {
   uploadPhoto: async (file: Blob) => {
     const formData = new FormData();
     formData.append('file', file, 'avatar.jpg');
-    const res = await agent.post<ApiResponse<Photo>>('/profiles/add-photo', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await agent.post<ApiResponse<Photo>>('/profiles/add-photo', formData);
     return res.data.data;
   },
   deletePhoto: async (photoId: string) => {
@@ -44,7 +42,7 @@ export const profilesApi = {
     );
     return res.data.data;
   },
-  followList: async (username: string, predicate: 'followers' | 'followings') => {
+  followList: async (username: string, predicate: 'followers' | 'following') => {
     const res = await agent.get<ApiResponse<UserProfile[]>>(
       `/profiles/${encodeURIComponent(username)}/follow-list`,
       { params: { predicate } }

@@ -102,8 +102,8 @@ export default function ProfilePageClient({ username, initialProfile }: Props) {
   });
 
   const { data: followings = [] } = useQuery({
-    queryKey: ['profiles', username, 'follow-list', 'followings'],
-    queryFn: () => profilesApi.followList(username, 'followings'),
+    queryKey: ['profiles', username, 'follow-list', 'following'],
+    queryFn: () => profilesApi.followList(username, 'following'),
     enabled: tab === 4,
   });
 
@@ -367,6 +367,7 @@ export default function ProfilePageClient({ username, initialProfile }: Props) {
                           alt="Profile photo"
                           fill
                           sizes="220px"
+                          unoptimized={photo.url.startsWith('/api/proxy/') || photo.url.startsWith('data:')}
                           style={{ objectFit: 'cover' }}
                         />
                         {isCurrentUser && (

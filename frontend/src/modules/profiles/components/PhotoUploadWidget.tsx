@@ -39,11 +39,11 @@ export default function PhotoUploadWidget({ onUpload, uploading }: PhotoUploadWi
   const handleCropAndUpload = () => {
     const cropper = cropperRef.current?.cropper;
     if (!cropper) return;
-    const canvas = cropper.getCroppedCanvas();
+    const canvas = cropper.getCroppedCanvas({ width: 400, height: 400 });
     if (!canvas) return;
     canvas.toBlob((blob) => {
       if (blob) onUpload(blob);
-    }, 'image/jpeg');
+    }, 'image/jpeg', 0.85);
   };
 
   return (
@@ -137,7 +137,7 @@ export default function PhotoUploadWidget({ onUpload, uploading }: PhotoUploadWi
               disabled={uploading}
               onClick={handleCropAndUpload}
             >
-              {uploading ? 'Uploading to Cloudinary...' : 'Upload Photo'}
+              {uploading ? 'Uploading photo...' : 'Upload Photo'}
             </Button>
           )}
         </Box>

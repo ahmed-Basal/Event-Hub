@@ -104,3 +104,39 @@ public sealed record UserActivityItemDto(
     string Title,
     string Category,
     DateTimeOffset Date);
+
+public sealed class StoredPhoto
+{
+    private StoredPhoto() { }
+
+    public string Id { get; private set; } = string.Empty;
+    public string ContentType { get; private set; } = "image/jpeg";
+    public byte[] Data { get; private set; } = [];
+    public DateTimeOffset CreatedAtUtc { get; private set; } = DateTimeOffset.UtcNow;
+
+    public static StoredPhoto Create(string id, string contentType, byte[] data)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id, nameof(id));
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentType, nameof(contentType));
+        ArgumentNullException.ThrowIfNull(data);
+
+        return new StoredPhoto
+        {
+            Id = id.Trim(),
+            ContentType = contentType.Trim(),
+            Data = data,
+            CreatedAtUtc = DateTimeOffset.UtcNow
+        };
+    }
+}
+
+public sealed class StoredPhotoConfiguration : IEntityTypeConfiguration<StoredPhoto>
+{
+    public void Configure(EntityTypeBuilder<StoredPhoto> builder)
+    {
+        builder.ToTable("StoredPhotos");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.ContentType).IsRequired().HasMaxLength(100);
+        builder.Property(p => p.Data).IsRequired();
+    }
+}

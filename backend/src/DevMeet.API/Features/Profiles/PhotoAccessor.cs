@@ -1,5 +1,6 @@
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace DevMeet.API.Features.Profiles;
@@ -96,10 +97,15 @@ public sealed class PhotoAccessor : IPhotoAccessor
 {
     private readonly Cloudinary? _cloudinary;
     private readonly ILogger<PhotoAccessor> _logger;
+    private readonly AppDbContext? _db;
 
-    public PhotoAccessor(IOptions<CloudinarySettings> config, ILogger<PhotoAccessor> logger)
+    public PhotoAccessor(
+        IOptions<CloudinarySettings> config,
+        ILogger<PhotoAccessor> logger,
+        AppDbContext? db = null)
     {
         _logger = logger;
+        _db = db;
         var settings = config.Value;
         if (!string.IsNullOrWhiteSpace(settings.CloudName) &&
             !string.IsNullOrWhiteSpace(settings.ApiKey) &&
@@ -113,8 +119,24 @@ public sealed class PhotoAccessor : IPhotoAccessor
     {
         if (_cloudinary is null)
         {
-            _logger.LogWarning("Cloudinary is not configured.");
-            return null;
+            if (_db is null)
+            {
+                _logger.LogWarning("Cloudinary is not configured and no database fallback is available.");
+                return null;
+            }
+
+            using var ms = new MemoryStream();
+            await fileStream.CopyToAsync(ms, ct);
+            var bytes = ms.ToArray();
+            if (bytes.Length == 0 || bytes.Length > PhotoValidation.MaxFileSizeBytes)
+                return null;
+
+            var contentType = DetectContentType(bytes);
+            var id = $"local_{Guid.NewGuid():N}";
+            _db.StoredPhotos.Add(StoredPhoto.Create(id, contentType, bytes));
+            await _db.SaveChangesAsync(ct);
+
+            return new PhotoUploadResult(id, $"/api/proxy/profiles/photos/{id}/image");
         }
 
         var safeFileName = Path.GetFileName(fileName);
@@ -140,8 +162,33 @@ public sealed class PhotoAccessor : IPhotoAccessor
 
     public async Task<string> DeletePhotoAsync(string publicId, CancellationToken ct = default)
     {
+        if (publicId.StartsWith("local_", StringComparison.Ordinal) && _db is not null)
+        {
+            var stored = await _db.StoredPhotos.FirstOrDefaultAsync(p => p.Id == publicId, ct);
+            if (stored is not null)
+            {
+                _db.StoredPhotos.Remove(stored);
+                await _db.SaveChangesAsync(ct);
+            }
+            return "ok";
+        }
+
         if (_cloudinary is null) return string.Empty;
         var result = await _cloudinary.DestroyAsync(new DeletionParams(publicId));
         return result.Result == "ok" ? "ok" : string.Empty;
+    }
+
+    private static string DetectContentType(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length >= 8 &&
+            bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
+            return "image/png";
+
+        if (bytes.Length >= 12 &&
+            bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46 &&
+            bytes[8] == 0x57 && bytes[9] == 0x45 && bytes[10] == 0x42 && bytes[11] == 0x50)
+            return "image/webp";
+
+        return "image/jpeg";
     }
 }

@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using DevMeet.API.Features.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.IdentityModel.Tokens;
 
@@ -56,6 +58,26 @@ public static class AuthenticationExtensions
 
                     if (string.IsNullOrWhiteSpace(tokenOrTicket))
                         return;
+
+                    // Stateless DataProtection-backed ticket (works across serverless container instances)
+                    if (tokenOrTicket.StartsWith("dp_", StringComparison.Ordinal))
+                    {
+                        var dp = context.HttpContext.RequestServices.GetService<IDataProtectionProvider>();
+                        if (dp is not null)
+                        {
+                            try
+                            {
+                                var protector = dp.CreateProtector("DevMeet.CommentHub.Ticket.v1")
+                                    .ToTimeLimitedDataProtector();
+                                context.Token = protector.Unprotect(tokenOrTicket[3..]);
+                            }
+                            catch (CryptographicException)
+                            {
+                                // Invalid or expired ticket
+                            }
+                        }
+                        return;
+                    }
 
                     // Opaque single-use SignalR ticket (does not contain JWT dots)
                     if (!tokenOrTicket.Contains('.', StringComparison.Ordinal))

@@ -1,16 +1,19 @@
 using System.Net;
-using System.Security.Cryptography;
 using DevMeet.API.Shared;
 using FastEndpoints;
-using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace DevMeet.API.Features.Comments.Commands;
 
 public sealed record CommentTicketResponse(string Ticket, int ExpiresInSeconds);
 
-public sealed class CreateCommentTicketEndpoint(IDistributedCache cache)
+public sealed class CreateCommentTicketEndpoint(IDataProtectionProvider dataProtectionProvider)
     : EndpointWithoutRequest<ApiResponse<CommentTicketResponse>>
 {
+    private readonly ITimeLimitedDataProtector _protector = dataProtectionProvider
+        .CreateProtector("DevMeet.CommentHub.Ticket.v1")
+        .ToTimeLimitedDataProtector();
+
     public override void Configure()
     {
         Post("/api/comments/ticket");
@@ -38,13 +41,7 @@ public sealed class CreateCommentTicketEndpoint(IDistributedCache cache)
             return;
         }
 
-        var ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-        await cache.SetStringAsync(
-            $"comment-ticket:{ticket}",
-            jwt,
-            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30) },
-            ct);
-
-        await Send.OkAsync(ApiResponse<CommentTicketResponse>.Ok(new CommentTicketResponse(ticket, 30)), ct);
+        var ticket = $"dp_{_protector.Protect(jwt, TimeSpan.FromSeconds(60))}";
+        await Send.OkAsync(ApiResponse<CommentTicketResponse>.Ok(new CommentTicketResponse(ticket, 60)), ct);
     }
 }

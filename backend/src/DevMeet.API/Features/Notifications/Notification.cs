@@ -15,7 +15,8 @@ public enum NotificationType
     ActivityReminder = 8,
     WaitlistPromoted = 9,
     TicketRefunded = 10,
-    ActivityUpdated = 11
+    ActivityUpdated = 11,
+    System = 12
 }
 
 public sealed class Notification

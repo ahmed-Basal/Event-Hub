@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Channels;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using StackExchange.Redis;
 
@@ -40,7 +41,8 @@ public interface INotificationService
 
 public sealed class SseNotificationBroker(
     IConnectionMultiplexer? redis = null,
-    ILogger<SseNotificationBroker>? logger = null) : IDisposable
+    ILogger<SseNotificationBroker>? logger = null,
+    IDataProtectionProvider? dataProtectionProvider = null) : IDisposable
 {
     private sealed record SseTicket(string UserId, DateTimeOffset ExpiresAt);
 
@@ -49,6 +51,10 @@ public sealed class SseNotificationBroker(
     private const int MaxInMemoryTickets = 10_000;
     private const string TicketPrefix = "devmeet:sse:ticket:";
     private const string ChannelPrefix = "devmeet:sse:user:";
+
+    private readonly ITimeLimitedDataProtector? _ticketProtector = dataProtectionProvider?
+        .CreateProtector("DevMeet.Sse.Ticket.v1")
+        .ToTimeLimitedDataProtector();
 
     private readonly ConcurrentDictionary<string, SseTicket> _tickets = new();
     private readonly Dictionary<string, Dictionary<Guid, Channel<NotificationDto>>> _subscribers = new();
@@ -98,6 +104,11 @@ public sealed class SseNotificationBroker(
             }
         }
 
+        if (_ticketProtector is not null)
+        {
+            return $"dp_{_ticketProtector.Protect(userId, TimeSpan.FromMinutes(2))}";
+        }
+
         return CreateTicket(userId);
     }
 
@@ -107,6 +118,18 @@ public sealed class SseNotificationBroker(
 
         if (string.IsNullOrWhiteSpace(ticket))
             return null;
+
+        if (ticket.StartsWith("dp_", StringComparison.Ordinal) && _ticketProtector is not null)
+        {
+            try
+            {
+                return _ticketProtector.Unprotect(ticket[3..]);
+            }
+            catch (CryptographicException)
+            {
+                return null;
+            }
+        }
 
         if (redis is { IsConnected: true })
         {

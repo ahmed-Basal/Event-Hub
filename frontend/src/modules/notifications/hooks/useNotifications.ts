@@ -110,6 +110,19 @@ export function useNotifications(enabled: boolean) {
     };
   }, [enabled, queryClient]);
 
+  useEffect(() => {
+    const items = query.data?.items;
+    if (!items || items.length === 0 || typeof window === 'undefined') return;
+    const welcome = items.find((n) => n.type === 'System' && !n.isRead);
+    if (!welcome) return;
+
+    const key = `devmeet_welcomed_${welcome.id}`;
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      toast.info(welcome.message, { autoClose: 6000 });
+    }
+  }, [query.data?.items]);
+
   const markRead = useMutation({
     mutationFn: notificationsApi.markRead,
     onSuccess: (id) => {
