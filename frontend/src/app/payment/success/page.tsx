@@ -92,7 +92,7 @@ function PaymentSuccessContent() {
             Ticket Confirmed!
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Your payment succeeded, your RSVP is automatically registered, and a live SSE notification has been sent!
+            Your booking is confirmed and your check-in pass is ready in My Tickets.
           </Typography>
           {isSandbox && (
             <Box
@@ -106,12 +106,17 @@ function PaymentSuccessContent() {
                 color: tokens.primaryLight,
               }}
             >
-              Dev Sandbox Webhook Mode — add Stripe Test Keys in User Secrets for live Stripe Checkout.
+              Demo Checkout Mode — instant ticket confirmation.
             </Box>
           )}
-          <Button component={Link} href="/activities" variant="contained" size="large" sx={{ mt: 1 }}>
-            Back to Meetups
-          </Button>
+          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', justifyContent: 'center', mt: 1 }}>
+            <Button component={Link} href="/tickets" variant="contained" size="large">
+              View My Tickets
+            </Button>
+            <Button component={Link} href="/activities" variant="outlined" size="large">
+              Back to Meetups
+            </Button>
+          </Box>
         </>
       )}
 

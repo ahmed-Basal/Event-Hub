@@ -76,7 +76,7 @@ export default function ActivityDetailsChat({
               }}
             />
           }
-          label={isConnected ? 'SignalR Live' : isLoggedIn ? 'Live' : 'Sign in to chat'}
+          label={isConnected ? 'Live Chat' : isLoggedIn ? 'Live' : 'Sign in to chat'}
           sx={{
             bgcolor: isConnected || isLoggedIn ? `${tokens.teal}1a` : 'rgba(255,255,255,0.05)',
             color: isConnected || isLoggedIn ? tokens.teal : tokens.textSecondary,
@@ -140,7 +140,7 @@ export default function ActivityDetailsChat({
               >
                 Sign in
               </Box>{' '}
-              to join the live SignalR discussion.
+              to join the event discussion.
             </Typography>
           </Box>
         )}

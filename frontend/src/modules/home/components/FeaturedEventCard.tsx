@@ -11,7 +11,7 @@ import {
   LocationOn as LocationOnIcon,
 } from '@mui/icons-material';
 import { format } from 'date-fns';
-import { getCategoryImage, type Activity } from '@modules/activities';
+import { formatActivityPrice, getCategoryImage, type Activity } from '@modules/activities';
 import { formatLocalDateTime, formatUtcDateTime } from '@/core/utils/dateUtils';
 import { tokens } from '@/theme/tokens';
 
@@ -114,7 +114,7 @@ export default function FeaturedEventCard({ activity }: { activity: Activity }) 
             </Box>
 
             <Chip
-              label={`🔥 HOT #1 • ${activity.price && activity.price > 0 ? `$${activity.price}` : 'FREE'}`}
+              label={`🔥 HOT #1 • ${formatActivityPrice(activity.price, activity.currency).toUpperCase()}`}
               size="small"
               sx={{
                 bgcolor: `${tokens.accent}22`,
@@ -136,6 +136,7 @@ export default function FeaturedEventCard({ activity }: { activity: Activity }) 
               fill
               priority
               sizes="420px"
+              unoptimized={cover.startsWith('/api/proxy/') || cover.startsWith('data:')}
               style={{ objectFit: 'cover' }}
             />
             <Box

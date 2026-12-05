@@ -90,7 +90,7 @@ export default function AdminDashboardClient() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['activities'] });
-      toast.success('Order refunded and attendee notified via SSE!');
+      toast.success('Order refunded and attendee notified.');
     },
   });
 
@@ -147,7 +147,7 @@ export default function AdminDashboardClient() {
             Admin Control Center
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Manage RBAC roles, inspect revenue &amp; Stripe refunds, moderate events, and track community analytics.
+            Manage user roles, review revenue &amp; refunds, moderate events, and track community analytics.
           </Typography>
         </Box>
       </Paper>

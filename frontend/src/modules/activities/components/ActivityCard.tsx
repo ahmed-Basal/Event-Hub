@@ -17,7 +17,7 @@ import {
   CalendarToday as CalendarTodayIcon,
   LocationOn as LocationOnIcon,
 } from '@mui/icons-material';
-import { getCategoryImage, type Activity } from '@modules/activities';
+import { formatActivityPrice, getCategoryImage, type Activity } from '@modules/activities';
 import { formatLocalDateTime, formatUtcDateTime } from '@/core/utils/dateUtils';
 import { useBookmarks } from '@modules/activities';
 import { tokens } from '@/theme/tokens';
@@ -67,6 +67,7 @@ export default function ActivityCard({ activity, currentUsername }: ActivityCard
           alt={activity.title}
           fill
           sizes="(max-width: 900px) 100vw, 400px"
+          unoptimized={cover.startsWith('/api/proxy/') || cover.startsWith('data:')}
           style={{ objectFit: 'cover' }}
         />
         <Box
@@ -101,7 +102,7 @@ export default function ActivityCard({ activity, currentUsername }: ActivityCard
             />
           )}
           <Chip
-            label={activity.price && activity.price > 0 ? `$${activity.price}` : 'Free'}
+            label={formatActivityPrice(activity.price, activity.currency)}
             size="small"
             sx={{
               bgcolor: activity.price && activity.price > 0 ? `${tokens.gold}ee` : 'rgba(10,14,26,0.82)',

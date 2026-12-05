@@ -42,9 +42,15 @@ public sealed class EditActivityValidator : Validator<EditActivityRequest>
         RuleFor(x => x.Longitude).InclusiveBetween(-180, 180);
         RuleFor(x => x.Currency).NotEmpty().MaximumLength(10);
         RuleFor(x => x.Image)
-            .Must(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            .Must(url =>
+                (Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+                 (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)) ||
+                (url!.StartsWith("/api/proxy/profiles/photos/", StringComparison.Ordinal) &&
+                 !url.Contains("..", StringComparison.Ordinal) &&
+                 !url.Contains('\\', StringComparison.Ordinal) &&
+                 !url.Any(char.IsWhiteSpace)))
             .When(x => !string.IsNullOrWhiteSpace(x.Image))
-            .WithMessage("Image must be a valid http or https URL.");
+            .WithMessage("Image must be a valid http(s) URL or an uploaded DevMeet image.");
         RuleFor(x => x.Price).GreaterThanOrEqualTo(0);
         RuleFor(x => x.MaxCapacity).GreaterThan(0).When(x => x.MaxCapacity.HasValue);
         RuleFor(x => x.Tags).Must(t => t == null || t.Count <= 20).WithMessage("At most 20 tags are allowed.");

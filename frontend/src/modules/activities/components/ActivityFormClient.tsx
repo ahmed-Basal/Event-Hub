@@ -1,15 +1,34 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Autocomplete, Box, Button, Paper, TextField, Typography } from '@mui/material';
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Paper,
+  TextField,
+  Typography,
+} from '@mui/material';
+import {
+  CloudUpload as CloudUploadIcon,
+  DeleteOutline as DeleteIcon,
+} from '@mui/icons-material';
 import { toast } from 'react-toastify';
-import { activitiesApi } from '@modules/activities';
-import { ACTIVITY_CATEGORIES } from '@modules/activities';
+import {
+  activitiesApi,
+  ACTIVITY_CATEGORIES,
+  ACTIVITY_CURRENCIES,
+  ACTIVITY_LEVELS,
+  getCategoryImage,
+} from '@modules/activities';
 import { localInputToUtcIso, utcToLocalInputValue } from '@/core/utils/dateUtils';
 import { tokens } from '@/theme/tokens';
 import FormTextField from '@/ui/form/FormTextField';
@@ -65,20 +84,42 @@ const schema = z.object({
   title: z.string().min(3, 'Title is required'),
   description: z.string().min(5, 'Description is required'),
   category: z.string().min(1, 'Category is required'),
+  level: z.string().min(1, 'Level is required'),
   date: z.string().min(1, 'Date is required'),
   city: z.string().min(2, 'City is required'),
   venue: z.string().min(2, 'Venue is required'),
   price: z.coerce.number().min(0, 'Price must be 0 or greater'),
+  currency: z.string().min(1, 'Currency is required'),
+  maxCapacity: z.preprocess(
+    (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
+    z.number().int().positive('Capacity must be at least 1').nullable().optional()
+  ),
+  image: z.string().optional(),
+  tagsInput: z.string().optional(),
   latitude: z.number(),
   longitude: z.number(),
 });
 
 type FormValues = z.infer<typeof schema>;
 
+function parseTags(raw?: string): string[] {
+  if (!raw) return [];
+  return Array.from(
+    new Set(
+      raw
+        .split(',')
+        .map((t) => t.trim().replace(/^#/, ''))
+        .filter(Boolean)
+    )
+  ).slice(0, 20);
+}
+
 export default function ActivityFormClient({ activityId }: { activityId?: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isEdit = Boolean(activityId);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingCover, setUploadingCover] = useState(false);
 
   const { data: existing, isLoading: existingLoading, isError: existingError } = useQuery({
     queryKey: ['activities', activityId],
@@ -99,10 +140,15 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
       title: '',
       description: '',
       category: 'backend',
+      level: 'All Levels',
       date: '',
       city: 'Cairo',
       venue: '',
       price: 0,
+      currency: 'egp',
+      maxCapacity: null,
+      image: '',
+      tagsInput: '',
       latitude: 30.0444,
       longitude: 31.2357,
     },
@@ -120,10 +166,15 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
         title: existing.title,
         description: existing.description,
         category: existing.category,
+        level: existing.level || 'All Levels',
         date: utcToLocalInputValue(existing.date),
         city: existing.city,
         venue: existing.venue,
         price: existing.price ?? 0,
+        currency: (existing.currency || 'usd').toLowerCase(),
+        maxCapacity: existing.maxCapacity ?? null,
+        image: existing.image || '',
+        tagsInput: existing.tags?.join(', ') || '',
         latitude: existing.latitude,
         longitude: existing.longitude,
       });
@@ -131,13 +182,49 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
   }, [existing, reset]);
 
   const selectedCity = watch('city');
+  const selectedCategory = watch('category');
+  const imageValue = watch('image');
+  const tagsInput = watch('tagsInput');
   const venueOptions = VENUES_BY_CITY[selectedCity] ?? DEFAULT_VENUES;
+  const previewSrc = getCategoryImage(selectedCategory, imageValue);
+  const parsedTags = parseTags(tagsInput);
+
+  const handleCoverFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setUploadingCover(true);
+    try {
+      const uploaded = await activitiesApi.uploadCover(file);
+      if (uploaded?.url) {
+        setValue('image', uploaded.url, { shouldDirty: true });
+        toast.success('Event cover uploaded!');
+      }
+    } catch {
+      // Handled by axios interceptor
+    } finally {
+      setUploadingCover(false);
+    }
+  };
 
   const mutation = useMutation({
     mutationFn: (values: FormValues) => {
       const payload = {
-        ...values,
+        title: values.title,
+        description: values.description,
+        category: values.category,
+        level: values.level,
         date: localInputToUtcIso(values.date),
+        city: values.city,
+        venue: values.venue,
+        latitude: values.latitude,
+        longitude: values.longitude,
+        price: values.price,
+        currency: values.currency,
+        maxCapacity: values.maxCapacity ?? null,
+        image: values.image?.trim() || undefined,
+        tags: parseTags(values.tagsInput),
       };
       return isEdit
         ? activitiesApi.update(activityId!, payload)
@@ -145,6 +232,7 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
     },
     onSuccess: (id) => {
       queryClient.invalidateQueries({ queryKey: ['activities'] });
+      queryClient.invalidateQueries({ queryKey: ['home-activities'] });
       toast.success(isEdit ? 'Activity updated!' : 'Activity created!');
       router.push(`/activities/${isEdit ? activityId : id}`);
     },
@@ -152,7 +240,7 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
 
   if (isEdit && existingLoading) {
     return (
-      <Paper sx={{ maxWidth: 680, mx: 'auto', p: { xs: 2.5, sm: 4 }, borderRadius: '18px' }}>
+      <Paper sx={{ maxWidth: 720, mx: 'auto', p: { xs: 2.5, sm: 4 }, borderRadius: '18px' }}>
         <Typography variant="body1" color="text.secondary">
           Loading event details...
         </Typography>
@@ -162,7 +250,7 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
 
   if (isEdit && existingError) {
     return (
-      <Paper sx={{ maxWidth: 680, mx: 'auto', p: { xs: 2.5, sm: 4 }, borderRadius: '18px', textAlign: 'center' }}>
+      <Paper sx={{ maxWidth: 720, mx: 'auto', p: { xs: 2.5, sm: 4 }, borderRadius: '18px', textAlign: 'center' }}>
         <Typography variant="h6" fontWeight={700} color="error" gutterBottom>
           Failed to load activity
         </Typography>
@@ -174,7 +262,7 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
   }
 
   return (
-    <Paper sx={{ maxWidth: 680, mx: 'auto', p: { xs: 2.5, sm: 4 }, borderRadius: '18px' }}>
+    <Paper sx={{ maxWidth: 720, mx: 'auto', p: { xs: 2.5, sm: 4 }, borderRadius: '18px' }}>
       <Typography variant="h5" fontWeight={700} color={tokens.primaryLight} mb={3}>
         {isEdit ? 'Edit Activity' : 'Create Activity'}
       </Typography>
@@ -184,11 +272,87 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
         onSubmit={handleSubmit((vals) => mutation.mutate(vals))}
         sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}
       >
+        {/* Cover Image Upload & Live Preview */}
+        <Box
+          sx={{
+            p: 2,
+            borderRadius: '14px',
+            bgcolor: tokens.surface2,
+            border: `1px solid ${tokens.border}`,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.75,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+            <Typography variant="subtitle2" fontWeight={700}>
+              Event Cover Image
+            </Typography>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                hidden
+                onChange={handleCoverFileChange}
+              />
+              <Button
+                variant="outlined"
+                size="small"
+                disabled={uploadingCover}
+                startIcon={uploadingCover ? <CircularProgress size={16} /> : <CloudUploadIcon />}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {uploadingCover ? 'Uploading...' : 'Upload Cover Image'}
+              </Button>
+              {imageValue && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  color="secondary"
+                  startIcon={<DeleteIcon />}
+                  onClick={() => setValue('image', '', { shouldDirty: true })}
+                >
+                  Remove
+                </Button>
+              )}
+            </Box>
+          </Box>
+
+          <Box
+            sx={{
+              position: 'relative',
+              width: '100%',
+              aspectRatio: '16 / 9',
+              maxHeight: 220,
+              borderRadius: '12px',
+              overflow: 'hidden',
+              border: `1px solid ${tokens.border}`,
+            }}
+          >
+            <Image
+              src={previewSrc}
+              alt="Event cover preview"
+              fill
+              sizes="680px"
+              unoptimized={previewSrc.startsWith('/api/proxy/') || previewSrc.startsWith('data:')}
+              style={{ objectFit: 'cover' }}
+            />
+          </Box>
+
+          <FormTextField
+            name="image"
+            control={control}
+            label="Or paste image URL (https://...)"
+            placeholder="Leave empty to use the category cover"
+          />
+        </Box>
+
         <FormTextField name="title" control={control} label="Title" />
         <FormTextField name="description" control={control} label="Description" multiline rows={3} />
 
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-          <Box sx={{ flex: 1, minWidth: 200 }}>
+          <Box sx={{ flex: 1, minWidth: 180 }}>
             <FormSelectField
               name="category"
               control={control}
@@ -196,7 +360,15 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
               options={ACTIVITY_CATEGORIES}
             />
           </Box>
-          <Box sx={{ flex: 1, minWidth: 220 }}>
+          <Box sx={{ flex: 1, minWidth: 180 }}>
+            <FormSelectField
+              name="level"
+              control={control}
+              label="Level"
+              options={ACTIVITY_LEVELS}
+            />
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 210 }}>
             <FormTextField
               name="date"
               control={control}
@@ -273,12 +445,57 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
           </Box>
         </Box>
 
-        <FormTextField
-          name="price"
-          control={control}
-          type="number"
-          label="Ticket Price in USD (0 = Free)"
-        />
+        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+          <Box sx={{ flex: 1, minWidth: 160 }}>
+            <FormTextField
+              name="price"
+              control={control}
+              type="number"
+              label="Ticket Price (0 = Free)"
+            />
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 150 }}>
+            <FormSelectField
+              name="currency"
+              control={control}
+              label="Currency"
+              options={ACTIVITY_CURRENCIES}
+            />
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 190 }}>
+            <FormTextField
+              name="maxCapacity"
+              control={control}
+              type="number"
+              label="Max Capacity"
+              placeholder="Leave empty for unlimited"
+            />
+          </Box>
+        </Box>
+
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <FormTextField
+            name="tagsInput"
+            control={control}
+            label="Tags (comma-separated, e.g. dotnet, react, cairo)"
+          />
+          {parsedTags.length > 0 && (
+            <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+              {parsedTags.map((tag) => (
+                <Chip
+                  key={tag}
+                  size="small"
+                  label={`#${tag}`}
+                  sx={{
+                    bgcolor: `${tokens.primary}1a`,
+                    color: tokens.primaryLight,
+                    border: `1px solid ${tokens.primary}44`,
+                  }}
+                />
+              ))}
+            </Box>
+          )}
+        </Box>
 
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5, pt: 1 }}>
           <Button variant="outlined" onClick={() => router.back()}>
@@ -287,7 +504,7 @@ export default function ActivityFormClient({ activityId }: { activityId?: string
           <Button
             type="submit"
             variant="contained"
-            disabled={isSubmitting || mutation.isPending}
+            disabled={isSubmitting || mutation.isPending || uploadingCover}
           >
             {mutation.isPending ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Activity'}
           </Button>

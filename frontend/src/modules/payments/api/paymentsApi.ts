@@ -1,5 +1,6 @@
 import { agent } from '@/core/api/client';
-import type { CheckoutSessionResult } from '../types';
+import type { ApiResponse } from '@/core/api/types';
+import type { CheckInTicketResult, CheckoutSessionResult, MyOrderDto } from '../types';
 
 export interface OrderStatusResult {
   orderId: string;
@@ -31,6 +32,16 @@ export const paymentsApi = {
     const res = await agent.get<{ succeeded: boolean; data: OrderStatusResult }>(
       `/payments/orders/${encodeURIComponent(orderId)}/status`
     );
+    return res.data.data;
+  },
+  getMyOrders: async () => {
+    const res = await agent.get<ApiResponse<MyOrderDto[]>>('/payments/my-orders');
+    return res.data.data;
+  },
+  checkIn: async (checkInCode: string) => {
+    const res = await agent.post<ApiResponse<CheckInTicketResult>>('/payments/check-in', {
+      checkInCode,
+    });
     return res.data.data;
   },
 };

@@ -84,6 +84,16 @@ test.describe('DevMeet Role-Based & Responsive E2E Suite', () => {
     await page.goto('/activities/act-cloud-summit');
     await expect(page.getByRole('button', { name: /Buy Ticket \(\$25\)/i })).toBeVisible();
 
+    // NotificationBell auto-read UX (no technical SSE LIVE / manual Mark all read)
+    await page.getByRole('button', { name: 'Notifications' }).click();
+    await expect(page.getByText('Notifications')).toBeVisible();
+    await expect(page.getByText('SSE LIVE')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await page.goto('/tickets');
+    await expect(page.getByRole('heading', { name: 'My Tickets' })).toBeVisible();
+
     await page.goto('/profiles/bob');
     await expect(page.getByRole('heading', { name: 'Bob Smith', exact: true })).toBeVisible();
 
@@ -110,6 +120,10 @@ test.describe('DevMeet Role-Based & Responsive E2E Suite', () => {
 
     await page.goto('/createActivity');
     await expect(page.getByRole('heading', { name: 'Create Activity' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Upload Cover Image/i })).toBeVisible();
+    await expect(page.getByLabel('Level')).toBeVisible();
+    await expect(page.getByLabel('Max Capacity')).toBeVisible();
+    await expect(page.getByLabel(/Tags/i)).toBeVisible();
 
     const cityInput = page.getByLabel('City');
     await expect(cityInput).toBeVisible();

@@ -25,6 +25,7 @@ import {
   Person as PersonIcon,
   Logout as LogoutIcon,
   AdminPanelSettings as AdminIcon,
+  ConfirmationNumber as TicketIcon,
   Menu as MenuIcon,
 } from '@mui/icons-material';
 import { tokens } from '@/theme/tokens';
@@ -97,6 +98,16 @@ export default function NavBar() {
               >
                 Activities
               </MenuItem>
+              {isLoggedIn && (
+                <MenuItem
+                  component={Link}
+                  href="/tickets"
+                  selected={pathname === '/tickets'}
+                  onClick={() => setMobileNavEl(null)}
+                >
+                  My Tickets
+                </MenuItem>
+              )}
               {isLoggedIn && canHost && (
                 <MenuItem
                   component={Link}
@@ -115,16 +126,6 @@ export default function NavBar() {
                   onClick={() => setMobileNavEl(null)}
                 >
                   Admin
-                </MenuItem>
-              )}
-              {process.env.NODE_ENV !== 'production' && (
-                <MenuItem
-                  component={Link}
-                  href="/errors"
-                  selected={pathname === '/errors'}
-                  onClick={() => setMobileNavEl(null)}
-                >
-                  Errors
                 </MenuItem>
               )}
             </Menu>
@@ -163,6 +164,11 @@ export default function NavBar() {
               <Button component={Link} href="/activities" sx={navLinkSx(pathname === '/activities')}>
                 Activities
               </Button>
+              {isLoggedIn && (
+                <Button component={Link} href="/tickets" sx={navLinkSx(pathname === '/tickets')}>
+                  My Tickets
+                </Button>
+              )}
               {isLoggedIn && canHost && (
                 <Button
                   component={Link}
@@ -175,11 +181,6 @@ export default function NavBar() {
               {isAdmin && (
                 <Button component={Link} href="/admin" sx={navLinkSx(pathname === '/admin')}>
                   Admin
-                </Button>
-              )}
-              {process.env.NODE_ENV !== 'production' && (
-                <Button component={Link} href="/errors" sx={navLinkSx(pathname === '/errors')}>
-                  Errors
                 </Button>
               )}
             </Box>
@@ -243,6 +244,14 @@ export default function NavBar() {
                   >
                     <ListItemIcon><PersonIcon fontSize="small" sx={{ color: tokens.teal }} /></ListItemIcon>
                     My Profile
+                  </MenuItem>
+                  <MenuItem
+                    component={Link}
+                    href="/tickets"
+                    onClick={() => setAnchorEl(null)}
+                  >
+                    <ListItemIcon><TicketIcon fontSize="small" sx={{ color: tokens.primaryLight }} /></ListItemIcon>
+                    My Tickets
                   </MenuItem>
                   {canHost && (
                     <MenuItem

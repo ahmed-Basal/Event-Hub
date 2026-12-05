@@ -5,7 +5,13 @@ export { default as ActivityDashboardClient } from './components/ActivityDashboa
 export { default as ActivityDetailsClient } from './components/ActivityDetailsClient';
 export { default as ActivityFilters } from './components/ActivityFilters';
 export { default as ActivityFormClient } from './components/ActivityFormClient';
-export { ACTIVITY_CATEGORIES, getCategoryImage } from './types';
+export {
+  ACTIVITY_CATEGORIES,
+  ACTIVITY_CURRENCIES,
+  ACTIVITY_LEVELS,
+  formatActivityPrice,
+  getCategoryImage,
+} from './types';
 export type {
   Activity,
   Attendee,

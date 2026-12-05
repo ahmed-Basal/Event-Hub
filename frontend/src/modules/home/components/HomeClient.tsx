@@ -21,6 +21,9 @@ interface HomeClientProps {
 
 export default function HomeClient({ activities: initialActivities }: HomeClientProps) {
   const { currentUser } = useAccount();
+  const canHost = Boolean(
+    currentUser?.roles?.includes('Admin') || currentUser?.roles?.includes('Organizer')
+  );
   const { data: activities = [], isLoading } = useQuery({
     queryKey: ['home-activities'],
     queryFn: async () => {
@@ -156,7 +159,7 @@ export default function HomeClient({ activities: initialActivities }: HomeClient
                   maxWidth: 540,
                 }}
               >
-                Discover high-signal tech meetups, workshops, and developer conferences across Cairo, Alexandria, and beyond — with live SignalR discussions and instant SSE notifications.
+                Discover high-signal tech meetups, workshops, and developer conferences across Cairo, Alexandria, and beyond — with live event chat and instant real-time alerts.
               </Typography>
 
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.75, mb: 4 }}>
@@ -170,16 +173,18 @@ export default function HomeClient({ activities: initialActivities }: HomeClient
                 >
                   Explore Meetups
                 </Button>
-                <Button
-                  component={Link}
-                  href="/createActivity"
-                  variant="outlined"
-                  size="medium"
-                  startIcon={<AddIcon />}
-                  sx={{ px: 2.8, py: 1.15, borderRadius: '9999px', fontSize: '0.92rem' }}
-                >
-                  Host an Event
-                </Button>
+                {canHost && (
+                  <Button
+                    component={Link}
+                    href="/createActivity"
+                    variant="outlined"
+                    size="medium"
+                    startIcon={<AddIcon />}
+                    sx={{ px: 2.8, py: 1.15, borderRadius: '9999px', fontSize: '0.92rem' }}
+                  >
+                    Host an Event
+                  </Button>
+                )}
               </Box>
 
               {/* Stats Strip */}
@@ -202,7 +207,7 @@ export default function HomeClient({ activities: initialActivities }: HomeClient
                   <TerminalIcon sx={{ color: tokens.primary }} />
                   <Box>
                     <Typography variant="subtitle1" fontWeight={800}>Live</Typography>
-                    <Typography variant="caption" color="text.secondary">SignalR &amp; SSE</Typography>
+                    <Typography variant="caption" color="text.secondary">Event Chat &amp; Alerts</Typography>
                   </Box>
                 </Box>
               </Box>

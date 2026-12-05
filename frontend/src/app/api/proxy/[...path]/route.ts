@@ -40,10 +40,7 @@ function buildSafeUpstreamUrl(segments: string[], search: string): string | null
   }
 
   const first = segments[0].toLowerCase();
-  if (first === 'buggy' && process.env.NODE_ENV === 'production') {
-    return null;
-  }
-  if (!ALLOWED_PREFIXES.has(first) && first !== 'buggy') {
+  if (!ALLOWED_PREFIXES.has(first)) {
     return null;
   }
   if (first === 'payments' && segments[1]?.toLowerCase() === 'webhook') {

@@ -27,4 +27,13 @@ export const activitiesApi = {
     const res = await agent.post<ApiResponse<string>>(`/activities/${encodeURIComponent(id)}/attend`);
     return res.data.data;
   },
+  uploadCover: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await agent.post<ApiResponse<{ url: string; publicId: string }>>(
+      '/activities/upload-cover',
+      formData
+    );
+    return res.data.data;
+  },
 };

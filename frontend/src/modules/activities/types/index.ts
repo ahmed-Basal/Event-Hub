@@ -26,6 +26,9 @@ export interface Activity {
   price?: number;
   currency?: string;
   hotScore?: number;
+  maxCapacity?: number | null;
+  waitlistCount?: number;
+  isWaitlisted?: boolean;
   tags: string[];
   hostUsername?: string | null;
   hostDisplayName?: string | null;
@@ -57,7 +60,28 @@ export interface CreateActivityPayload {
   level?: string;
   price?: number;
   currency?: string;
+  maxCapacity?: number | null;
   tags?: string[];
+}
+
+export const ACTIVITY_LEVELS = [
+  { label: 'All Levels', value: 'All Levels' },
+  { label: 'Beginner', value: 'Beginner' },
+  { label: 'Intermediate', value: 'Intermediate' },
+  { label: 'Advanced', value: 'Advanced' },
+] as const;
+
+export const ACTIVITY_CURRENCIES = [
+  { label: 'EGP (ج.م)', value: 'egp' },
+  { label: 'USD ($)', value: 'usd' },
+] as const;
+
+export function formatActivityPrice(price?: number | null, currency?: string | null): string {
+  if (!price || price <= 0) return 'Free';
+  const code = (currency || 'usd').toLowerCase();
+  if (code === 'egp') return `${price} EGP`;
+  if (code === 'usd') return `$${price}`;
+  return `${price} ${code.toUpperCase()}`;
 }
 
 export const ACTIVITY_CATEGORIES = [

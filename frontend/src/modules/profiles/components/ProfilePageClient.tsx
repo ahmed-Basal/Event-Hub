@@ -446,6 +446,7 @@ export default function ProfilePageClient({ username, initialProfile }: Props) {
                             alt={act.title}
                             fill
                             sizes="280px"
+                            unoptimized={Boolean(act.image && (act.image.startsWith('/api/proxy/') || act.image.startsWith('data:')))}
                             style={{ objectFit: 'cover' }}
                           />
                         </Box>

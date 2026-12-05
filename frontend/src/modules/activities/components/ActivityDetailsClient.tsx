@@ -25,18 +25,20 @@ import {
   ListItemText,
   Paper,
   Skeleton,
+  TextField,
   Typography,
 } from '@mui/material';
 import {
   CalendarToday as CalendarTodayIcon,
+  CheckCircle as CheckCircleIcon,
+  ConfirmationNumber as TicketIcon,
   Info as InfoIcon,
   Place as PlaceIcon,
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
-import { activitiesApi } from '@modules/activities';
-import { paymentsApi } from '@modules/payments';
+import { activitiesApi, formatActivityPrice, getCategoryImage, type Activity } from '@modules/activities';
+import { paymentsApi, type CheckInTicketResult } from '@modules/payments';
 import { useAccount } from '@modules/identity';
-import { getCategoryImage, type Activity } from '@modules/activities';
 import { formatLocalDateTime, formatUtcDateTime } from '@/core/utils/dateUtils';
 import { tokens } from '@/theme/tokens';
 import { ActivityDetailsChat } from '@modules/comments';
@@ -58,6 +60,8 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
   const [mapOpen, setMapOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [checkInCode, setCheckInCode] = useState('');
+  const [lastCheckedIn, setLastCheckedIn] = useState<CheckInTicketResult | null>(null);
   const checkoutKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -109,6 +113,15 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
     },
   });
 
+  const checkInMutation = useMutation({
+    mutationFn: (code: string) => paymentsApi.checkIn(code.trim()),
+    onSuccess: (res) => {
+      setLastCheckedIn(res);
+      setCheckInCode('');
+      toast.success(`Checked in ${res.attendeeDisplayName}!`);
+    },
+  });
+
   if (isLoading) {
     return <Skeleton variant="rounded" height={420} sx={{ borderRadius: '16px', bgcolor: tokens.surface }} />;
   }
@@ -127,10 +140,12 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
   }
 
   const isHost = Boolean(currentUser && activity.hostUsername === currentUser.username);
+  const isAdmin = Boolean(currentUser?.roles?.includes('Admin'));
   const isGoing = Boolean(
     currentUser && activity.attendees.some((a) => a.username === currentUser.username)
   );
   const coverSrc = getCategoryImage(activity.category, activity.image);
+  const priceLabel = formatActivityPrice(activity.price, activity.currency);
 
   return (
     <Grid container spacing={3}>
@@ -161,6 +176,7 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                 fill
                 priority
                 sizes="(max-width: 900px) 100vw, 66vw"
+                unoptimized={coverSrc.startsWith('/api/proxy/') || coverSrc.startsWith('data:')}
                 style={{ objectFit: 'cover' }}
               />
               <Box
@@ -257,7 +273,7 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                       >
                         {checkoutMutation.isPending
                           ? 'Redirecting to Checkout...'
-                          : `Buy Ticket ($${activity.price})`}
+                          : `Buy Ticket (${priceLabel})`}
                       </Button>
                     ) : (
                       <Button
@@ -275,7 +291,7 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                   <Box sx={{ display: 'flex', gap: 1.5 }}>
                     <Button component={Link} href="/login" variant="contained" color="primary">
                       {activity.price && activity.price > 0
-                        ? `Sign in to Buy Ticket ($${activity.price})`
+                        ? `Sign in to Buy Ticket (${priceLabel})`
                         : 'Sign in to Join Free Event'}
                     </Button>
                   </Box>
@@ -400,6 +416,53 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
             ))}
           </List>
         </Paper>
+
+        {(isHost || isAdmin) && (activity.price ?? 0) > 0 && (
+          <Paper sx={{ borderRadius: '16px', p: 2.5, mt: 2.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <TicketIcon sx={{ color: tokens.primaryLight, fontSize: 20 }} />
+              <Typography variant="subtitle1" fontWeight={700}>
+                Attendee Ticket Check-In
+              </Typography>
+            </Box>
+            <Typography variant="caption" color="text.secondary">
+              Enter the attendee&apos;s check-in code from their My Tickets pass.
+            </Typography>
+            <TextField
+              size="small"
+              fullWidth
+              label="Check-In Code"
+              placeholder="e.g. DM-XXXX-XXXX"
+              value={checkInCode}
+              onChange={(e) => setCheckInCode(e.target.value)}
+            />
+            <Button
+              variant="contained"
+              disabled={!checkInCode.trim() || checkInMutation.isPending}
+              onClick={() => checkInMutation.mutate(checkInCode)}
+            >
+              {checkInMutation.isPending ? 'Verifying...' : 'Verify & Check In'}
+            </Button>
+            {lastCheckedIn && (
+              <Box
+                sx={{
+                  p: 1.5,
+                  borderRadius: '10px',
+                  bgcolor: `${tokens.teal}1a`,
+                  border: `1px solid ${tokens.teal}44`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1,
+                }}
+              >
+                <CheckCircleIcon sx={{ color: tokens.teal, fontSize: 20 }} />
+                <Typography variant="caption" color={tokens.teal} fontWeight={700}>
+                  {lastCheckedIn.attendeeDisplayName} checked in ({lastCheckedIn.checkInCode})
+                </Typography>
+              </Box>
+            )}
+          </Paper>
+        )}
       </Grid>
 
       <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>

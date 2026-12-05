@@ -59,7 +59,7 @@ export default function Footer() {
               </Typography>
             </Box>
             <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 320, lineHeight: 1.7 }}>
-              Where Egypt&apos;s top software engineers gather, learn, and build together — powered by .NET 11, Next.js App Router, SignalR, and SSE.
+              Where Egypt&apos;s top software engineers gather, learn, and build together through hands-on workshops, meetups, and conferences.
             </Typography>
           </Box>
 
@@ -70,8 +70,8 @@ export default function Footer() {
             <Typography component={Link} href="/activities" variant="body2" sx={{ color: tokens.textSecondary, textDecoration: 'none', '&:hover': { color: tokens.primaryLight } }}>
               Explore Meetups
             </Typography>
-            <Typography component={Link} href="/createActivity" variant="body2" sx={{ color: tokens.textSecondary, textDecoration: 'none', '&:hover': { color: tokens.primaryLight } }}>
-              Host an Event
+            <Typography component={Link} href="/tickets" variant="body2" sx={{ color: tokens.textSecondary, textDecoration: 'none', '&:hover': { color: tokens.primaryLight } }}>
+              My Tickets
             </Typography>
             <Typography component={Link} href="/login" variant="body2" sx={{ color: tokens.textSecondary, textDecoration: 'none', '&:hover': { color: tokens.primaryLight } }}>
               Sign In
@@ -90,12 +90,13 @@ export default function Footer() {
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.2 }}>
             <Typography variant="subtitle2" fontWeight={700} color={tokens.primaryLight}>
-              Real-Time Stack
+              Tech Hubs
             </Typography>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-              <Chip size="small" label="SignalR Chat" sx={{ bgcolor: `${tokens.primary}1a`, color: tokens.primaryLight, border: `1px solid ${tokens.primary}44` }} />
-              <Chip size="small" label="SSE Notifications" sx={{ bgcolor: `${tokens.teal}1a`, color: tokens.teal, border: `1px solid ${tokens.teal}44` }} />
-              <Chip size="small" label="Next.js SSR" sx={{ bgcolor: 'rgba(255,255,255,0.05)', color: tokens.textSecondary, border: `1px solid ${tokens.border}` }} />
+              <Chip size="small" label="Cairo" sx={{ bgcolor: `${tokens.primary}1a`, color: tokens.primaryLight, border: `1px solid ${tokens.primary}44` }} />
+              <Chip size="small" label="Alexandria" sx={{ bgcolor: `${tokens.teal}1a`, color: tokens.teal, border: `1px solid ${tokens.teal}44` }} />
+              <Chip size="small" label="New Cairo" sx={{ bgcolor: 'rgba(255,255,255,0.05)', color: tokens.textSecondary, border: `1px solid ${tokens.border}` }} />
+              <Chip size="small" label="Smart Village" sx={{ bgcolor: 'rgba(255,255,255,0.05)', color: tokens.textSecondary, border: `1px solid ${tokens.border}` }} />
             </Box>
           </Box>
         </Box>
@@ -107,7 +108,7 @@ export default function Footer() {
             © {new Date().getFullYear()} DevMeet Egypt — لمة مبرمجين. All rights reserved.
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Built with Clean Architecture • .NET 11 + Next.js 15
+            Made for Egypt&apos;s Developer Community
           </Typography>
         </Box>
       </Container>

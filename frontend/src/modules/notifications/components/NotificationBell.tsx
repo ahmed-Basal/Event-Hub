@@ -6,7 +6,6 @@ import {
   Avatar,
   Badge,
   Box,
-  Button,
   Divider,
   IconButton,
   List,
@@ -17,26 +16,61 @@ import {
   Typography,
 } from '@mui/material';
 import {
+  Alarm as AlarmIcon,
+  AutoAwesome as AutoAwesomeIcon,
+  Campaign as CampaignIcon,
+  ChatBubbleOutline as ChatIcon,
+  ConfirmationNumber as TicketIcon,
+  GroupAdd as GroupAddIcon,
   Notifications as NotificationsIcon,
-  DoneAll as DoneAllIcon,
-  Circle as CircleIcon,
+  PersonAddAlt as PersonAddIcon,
 } from '@mui/icons-material';
 import { formatDistanceToNow } from 'date-fns';
 import { tokens } from '@/theme/tokens';
 import { useNotifications } from '../hooks/useNotifications';
 
+function getNotificationBadge(type: string) {
+  switch (type) {
+    case 'System':
+      return { icon: <AutoAwesomeIcon sx={{ fontSize: 18 }} />, color: tokens.primaryLight, bg: `${tokens.primary}26` };
+    case 'ActivityReminder':
+      return { icon: <AlarmIcon sx={{ fontSize: 18 }} />, color: tokens.gold, bg: `${tokens.gold}24` };
+    case 'TicketPurchased':
+    case 'TicketRefunded':
+      return { icon: <TicketIcon sx={{ fontSize: 18 }} />, color: tokens.teal, bg: `${tokens.teal}24` };
+    case 'NewComment':
+      return { icon: <ChatIcon sx={{ fontSize: 18 }} />, color: tokens.primaryLight, bg: `${tokens.primary}22` };
+    case 'NewFollower':
+      return { icon: <PersonAddIcon sx={{ fontSize: 18 }} />, color: tokens.teal, bg: `${tokens.teal}22` };
+    case 'ActivityCancelled':
+    case 'ActivityReactivated':
+    case 'ActivityUpdated':
+      return { icon: <CampaignIcon sx={{ fontSize: 18 }} />, color: tokens.accent, bg: `${tokens.accent}22` };
+    default:
+      return { icon: <GroupAddIcon sx={{ fontSize: 18 }} />, color: tokens.primaryLight, bg: `${tokens.primary}22` };
+  }
+}
+
 export default function NotificationBell() {
   const router = useRouter();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const { notifications, unreadCount, isLoading, markRead, markAllRead } = useNotifications(true);
+  const { notifications, unreadCount, isLoading, markAllRead } = useNotifications(true);
 
   const open = Boolean(anchorEl);
 
+  const handleOpen = (event: React.MouseEvent<HTMLElement>) => {
+    setAnchorEl(event.currentTarget);
+    if (unreadCount > 0 && !markAllRead.isPending) {
+      markAllRead.mutate();
+    }
+  };
+
   return (
     <>
-      <Tooltip title="Live SSE Notifications">
+      <Tooltip title="Notifications">
         <IconButton
-          onClick={(e) => setAnchorEl(e.currentTarget)}
+          aria-label="Notifications"
+          onClick={handleOpen}
           sx={{
             color: tokens.textPrimary,
             bgcolor: open ? `${tokens.primary}22` : 'transparent',
@@ -91,36 +125,12 @@ export default function NotificationBell() {
             bgcolor: tokens.surface2,
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography variant="subtitle1" fontWeight={700}>
-              Notifications
-            </Typography>
-            <Box
-              component="span"
-              sx={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                px: 1,
-                py: 0.2,
-                borderRadius: '9999px',
-                bgcolor: `${tokens.teal}22`,
-                color: tokens.teal,
-              }}
-            >
-              SSE LIVE
-            </Box>
-          </Box>
-          {unreadCount > 0 && (
-            <Button
-              size="small"
-              disabled={markAllRead.isPending}
-              startIcon={<DoneAllIcon sx={{ fontSize: 16 }} />}
-              onClick={() => markAllRead.mutate()}
-              sx={{ color: tokens.primaryLight, fontSize: '0.75rem' }}
-            >
-              Mark all read
-            </Button>
-          )}
+          <Typography variant="subtitle1" fontWeight={700}>
+            Notifications
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {notifications.length > 0 ? `${notifications.length} recent` : 'Up to date'}
+          </Typography>
         </Box>
         <Divider />
 
@@ -138,46 +148,59 @@ export default function NotificationBell() {
               </Typography>
             </Box>
           ) : (
-            notifications.map((item) => (
-              <ListItemButton
-                key={item.id}
-                onClick={() => {
-                  if (!item.isRead) markRead.mutate(item.id);
-                  setAnchorEl(null);
-                  if (item.targetUrl) router.push(item.targetUrl);
-                }}
-                sx={{
-                  alignItems: 'flex-start',
-                  gap: 1.5,
-                  py: 1.5,
-                  px: 2,
-                  bgcolor: item.isRead ? 'transparent' : `${tokens.primary}12`,
-                  borderBottom: `1px solid ${tokens.border}`,
-                  '&:hover': { bgcolor: tokens.surface2 },
-                }}
-              >
-                <Avatar
-                  src={item.actorImage || '/images/user.png'}
-                  alt={item.actorDisplayName || 'User'}
-                  sx={{ width: 36, height: 36, mt: 0.3, border: `1px solid ${tokens.border}` }}
-                />
-                <ListItemText
-                  primary={
-                    <Typography variant="body2" sx={{ color: tokens.textPrimary, lineHeight: 1.4 }}>
-                      {item.message}
-                    </Typography>
-                  }
-                  secondary={
-                    <Typography variant="caption" sx={{ color: tokens.textMuted }}>
-                      {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
-                    </Typography>
-                  }
-                />
-                {!item.isRead && (
-                  <CircleIcon sx={{ fontSize: 9, color: tokens.accent, mt: 1 }} />
-                )}
-              </ListItemButton>
-            ))
+            notifications.map((item) => {
+              const badge = getNotificationBadge(item.type);
+              return (
+                <ListItemButton
+                  key={item.id}
+                  onClick={() => {
+                    setAnchorEl(null);
+                    if (item.targetUrl) router.push(item.targetUrl);
+                  }}
+                  sx={{
+                    alignItems: 'flex-start',
+                    gap: 1.5,
+                    py: 1.5,
+                    px: 2,
+                    borderBottom: `1px solid ${tokens.border}`,
+                    '&:hover': { bgcolor: tokens.surface2 },
+                  }}
+                >
+                  {item.actorImage ? (
+                    <Avatar
+                      src={item.actorImage}
+                      alt={item.actorDisplayName || 'User'}
+                      sx={{ width: 36, height: 36, mt: 0.3, border: `1px solid ${tokens.border}` }}
+                    />
+                  ) : (
+                    <Avatar
+                      sx={{
+                        width: 36,
+                        height: 36,
+                        mt: 0.3,
+                        bgcolor: badge.bg,
+                        color: badge.color,
+                        border: `1px solid ${badge.color}44`,
+                      }}
+                    >
+                      {badge.icon}
+                    </Avatar>
+                  )}
+                  <ListItemText
+                    primary={
+                      <Typography variant="body2" sx={{ color: tokens.textPrimary, lineHeight: 1.4 }}>
+                        {item.message}
+                      </Typography>
+                    }
+                    secondary={
+                      <Typography variant="caption" sx={{ color: tokens.textMuted }}>
+                        {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                      </Typography>
+                    }
+                  />
+                </ListItemButton>
+              );
+            })
           )}
         </List>
       </Popover>

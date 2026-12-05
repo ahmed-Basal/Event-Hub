@@ -1,2 +1,7 @@
 export { paymentsApi } from './api/paymentsApi';
-export type { CheckoutSessionResult } from './types';
+export { default as MyTicketsClient } from './components/MyTicketsClient';
+export type {
+  CheckInTicketResult,
+  CheckoutSessionResult,
+  MyOrderDto,
+} from './types';

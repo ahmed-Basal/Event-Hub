@@ -92,10 +92,7 @@ if (exportIdx >= 0)
     await using var exportApp = exportBuilder.Build();
     exportApp.UseAuthentication();
     exportApp.UseAuthorization();
-    exportApp.UseFastEndpoints(c =>
-    {
-        c.Endpoints.Filter = ep => ep.EndpointType.Namespace != "DevMeet.API.Features.Diagnostics.Queries";
-    });
+    exportApp.UseFastEndpoints();
     exportApp.MapOpenApi();
 
     await exportApp.StartAsync();
@@ -207,13 +204,7 @@ app.UseRateLimiter();
 app.UseOutputCache();
 
 app.UseAppHangfire();
-app.UseFastEndpoints(c =>
-{
-    if (!app.Environment.IsDevelopment())
-    {
-        c.Endpoints.Filter = ep => ep.EndpointType.Namespace != "DevMeet.API.Features.Diagnostics.Queries";
-    }
-});
+app.UseFastEndpoints();
 app.MapHub<CommentHub>("/comments");
 
 await app.ApplyDatabaseMigrationsAsync();
