@@ -44,9 +44,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             modelBuilder.Entity<TicketOrder>().Property(o => o.StripeSessionId).HasMaxLength(255);
             modelBuilder.Entity<TicketOrder>().Property(o => o.StripePaymentIntentId).HasMaxLength(255);
 
-            // SQL Server cannot index nvarchar(max); ensure all indexed string properties have a max length
+            // SQL Server cannot index nvarchar(max) and forbids multiple cascade paths to the same table
             foreach (var entityType in modelBuilder.Model.GetEntityTypes())
             {
+                foreach (var fk in entityType.GetForeignKeys())
+                {
+                    if (fk.DeleteBehavior == DeleteBehavior.Cascade && fk.PrincipalEntityType.ClrType == typeof(AppUser))
+                    {
+                        fk.DeleteBehavior = DeleteBehavior.NoAction;
+                    }
+                }
+
                 foreach (var index in entityType.GetIndexes())
                 {
                     foreach (var prop in index.Properties)

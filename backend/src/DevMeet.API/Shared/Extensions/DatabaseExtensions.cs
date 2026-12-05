@@ -1,4 +1,7 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace DevMeet.API.Shared.Extensions;
 
@@ -40,8 +43,32 @@ public static class DatabaseExtensions
 
         if (db.Database.IsSqlServer())
         {
-            await db.Database.EnsureCreatedAsync(ct);
-            logger.LogInformation("Azure SQL Server schema ensured cleanly.");
+            var conn = db.Database.GetDbConnection();
+            var shouldClose = conn.State != ConnectionState.Open;
+            if (shouldClose) await conn.OpenAsync(ct);
+
+            bool hasUsersTable;
+            try
+            {
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = "SELECT CASE WHEN OBJECT_ID(N'[dbo].[Users]', N'U') IS NOT NULL THEN 1 ELSE 0 END";
+                hasUsersTable = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) == 1;
+            }
+            finally
+            {
+                if (shouldClose) await conn.CloseAsync();
+            }
+
+            if (!hasUsersTable)
+            {
+                var creator = db.GetService<IRelationalDatabaseCreator>();
+                await creator.CreateTablesAsync(ct);
+                logger.LogInformation("Azure SQL Server application tables created cleanly.");
+            }
+            else
+            {
+                logger.LogInformation("Azure SQL Server schema already initialized.");
+            }
         }
         else
         {
