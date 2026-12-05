@@ -64,7 +64,7 @@ test.describe('Live Production End-to-End Smoke Suite', () => {
     // 2. Home page: hero, featured card, upcoming events, no dev jargon, no Host button for Guest
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Where Egypt's Top Engineers/i })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Explore Meetups/i })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: /Explore Meetups/i })).toBeVisible();
     await expect(page.getByRole('link', { name: /Host an Event/i })).toHaveCount(0);
     await expect(page.getByText(/Hottest Meetups on DevMeet Egypt/i)).toBeVisible();
     await expect(page.getByText(/SSE LIVE/i)).toHaveCount(0);
@@ -79,7 +79,7 @@ test.describe('Live Production End-to-End Smoke Suite', () => {
 
     // 4. Profile page & Following tab
     await page.goto('/profiles/bob');
-    await expect(page.getByRole('heading', { name: 'Bob Smith' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bob Smith', exact: true })).toBeVisible();
     await page.getByRole('tab', { name: /Following/i }).click();
     await expect(page.getByText('Sara')).toBeVisible();
 
