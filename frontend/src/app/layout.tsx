@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
+import { ClerkProvider } from '@clerk/nextjs';
 import './globals.css';
 import AppProviders from '@/core/providers/AppProviders';
 import AppShell from '@/layout/AppShell';
@@ -24,13 +25,16 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const hasClerk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+  const content = (
+    <AppProviders>
+      <AppShell>{children}</AppShell>
+    </AppProviders>
+  );
+
   return (
     <html lang="en" className={inter.variable}>
-      <body>
-        <AppProviders>
-          <AppShell>{children}</AppShell>
-        </AppProviders>
-      </body>
+      <body>{hasClerk ? <ClerkProvider>{content}</ClerkProvider> : content}</body>
     </html>
   );
 }

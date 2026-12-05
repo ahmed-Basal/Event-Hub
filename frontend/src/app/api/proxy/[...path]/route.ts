@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@clerk/nextjs/server';
 import {
   type BffSessionData,
   decryptPayload,
@@ -78,12 +79,22 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ message: 'Request payload too large.' }, { status: 413 });
   }
 
+  let clerkAccessToken: string | null = null;
+  if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY) {
+    try {
+      const { getToken } = await auth();
+      clerkAccessToken = await getToken();
+    } catch {
+      clerkAccessToken = null;
+    }
+  }
+
   const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   let activeSession: BffSessionData | null = null;
   let shouldRefreshCookie = false;
   let shouldClearCookie = false;
 
-  if (sessionCookie) {
+  if (!clerkAccessToken && sessionCookie) {
     const parsed = decryptPayload<BffSessionData>(sessionCookie);
     if (parsed) {
       const refreshed = await refreshSessionIfNeeded(parsed);
@@ -108,8 +119,9 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
   if (accept) headers.set('accept', accept);
   if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
   if (acceptLanguage) headers.set('accept-language', acceptLanguage);
-  if (activeSession?.accessToken) {
-    headers.set('authorization', `Bearer ${activeSession.accessToken}`);
+  const bearerToken = clerkAccessToken || activeSession?.accessToken;
+  if (bearerToken) {
+    headers.set('authorization', `Bearer ${bearerToken}`);
   }
 
   const body = isMutating ? await request.arrayBuffer() : undefined;

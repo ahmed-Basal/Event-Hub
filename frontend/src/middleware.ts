@@ -1,9 +1,30 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest, type NextFetchEvent } from 'next/server';
+import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 
 const PROTECTED_PATHS = ['/createActivity', '/manage', '/admin'];
 const GUEST_ONLY_PATHS = ['/login', '/register', '/forgot-password'];
+const isClerkProtectedRoute = createRouteMatcher([
+  '/createActivity(.*)',
+  '/manage(.*)',
+  '/admin(.*)',
+]);
 
-export function middleware(request: NextRequest) {
+const clerkHandler = clerkMiddleware(async (auth, req) => {
+  if (isClerkProtectedRoute(req)) {
+    const { userId } = await auth();
+    if (!userId) {
+      const loginUrl = new URL('/login', req.url);
+      loginUrl.searchParams.set('returnTo', `${req.nextUrl.pathname}${req.nextUrl.search}`);
+      return NextResponse.redirect(loginUrl);
+    }
+  }
+});
+
+export default function middleware(request: NextRequest, event: NextFetchEvent) {
+  if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return clerkHandler(request, event);
+  }
+
   const { pathname, searchParams } = request.nextUrl;
   const hasSessionCookie = Boolean(request.cookies.get('devmeet_session')?.value);
 
@@ -22,5 +43,8 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/createActivity/:path*', '/manage/:path*', '/admin/:path*', '/login', '/register', '/forgot-password'],
+  matcher: [
+    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
+    '/(api|trpc)(.*)',
+  ],
 };

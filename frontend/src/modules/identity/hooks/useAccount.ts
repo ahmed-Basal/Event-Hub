@@ -54,7 +54,11 @@ export function useAccount() {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      await accountApi.logout();
+      const win = typeof window !== 'undefined' ? (window as unknown as { Clerk?: { signOut?: () => Promise<void> } }) : null;
+      if (win?.Clerk?.signOut) {
+        await win.Clerk.signOut().catch(() => {});
+      }
+      await accountApi.logout().catch(() => {});
     },
     onSettled: () => {
       clearUser();

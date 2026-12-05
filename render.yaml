@@ -1,0 +1,55 @@
+# Render.com Blueprint for DevMeet Egypt (.NET 11 API + Hangfire Background Jobs)
+# Deploy free (no credit card): https://dashboard.render.com/blueprint/new
+services:
+  - type: web
+    name: devmeet-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health/live
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: ASPNETCORE_HTTP_PORTS
+        value: "8080"
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ApplyMigrationsOnStartup
+        value: "true"
+      - key: Seeding__Enabled
+        value: "true"
+      - key: DisableHttpsRedirection
+        value: "true"
+      - key: ForwardedHeaders__TrustAllProxies
+        value: "true"
+      - key: Keycloak__Authority
+        value: https://selected-gelding-8982.clerk.accounts.dev
+      - key: Keycloak__ValidIssuer
+        value: https://selected-gelding-8982.clerk.accounts.dev
+      - key: Keycloak__Audience
+        value: ""
+      - key: Keycloak__RequireHttpsMetadata
+        value: "true"
+      - key: Cors__AllowedOrigins__0
+        value: https://devmeet-egypt.vercel.app
+      - key: ClientAppUrl
+        value: https://devmeet-egypt.vercel.app
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: Hangfire__DashboardUser
+        value: admin
+      - key: Hangfire__DashboardPassword
+        sync: false
+      - key: Stripe__SecretKey
+        sync: false
+      - key: Stripe__WebhookSecret
+        sync: false
+      - key: Resend__ApiKey
+        sync: false
+      - key: CloudinarySettings__CloudName
+        sync: false
+      - key: CloudinarySettings__ApiKey
+        sync: false
+      - key: CloudinarySettings__ApiSecret
+        sync: false

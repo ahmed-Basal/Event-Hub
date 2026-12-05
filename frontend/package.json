@@ -13,6 +13,7 @@
     "generate:api-types:live": "openapi-typescript http://localhost:5000/openapi/v1.json -o src/core/api/schema.d.ts"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.11.0",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",

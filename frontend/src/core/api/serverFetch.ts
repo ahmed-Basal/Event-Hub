@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { auth } from '@clerk/nextjs/server';
 import type { ApiResponse } from '@/core/api/types';
 import {
   type BffSessionData,
@@ -18,7 +19,17 @@ export async function serverFetch<T>(path: string): Promise<ApiResponse<T> | nul
 
     let accessToken: string | undefined;
 
-    if (sessionCookie) {
+    if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY) {
+      try {
+        const { getToken } = await auth();
+        const clerkToken = await getToken();
+        if (clerkToken) accessToken = clerkToken;
+      } catch {
+        // Fallback to BFF cookie
+      }
+    }
+
+    if (!accessToken && sessionCookie) {
       const parsed = decryptPayload<BffSessionData>(sessionCookie);
       if (parsed?.accessToken && parsed.expiresAt > Date.now() + 5_000) {
         accessToken = parsed.accessToken;
