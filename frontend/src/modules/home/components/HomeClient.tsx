@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Box, Button, Chip, Container, Grid, Typography } from '@mui/material';
+import { useQuery } from '@tanstack/react-query';
+import { Box, Button, Chip, Container, Grid, Skeleton, Typography } from '@mui/material';
 import {
   Add as AddIcon,
   ArrowForward as ArrowForwardIcon,
@@ -9,18 +10,28 @@ import {
   Groups as GroupsIcon,
   Terminal as TerminalIcon,
 } from '@mui/icons-material';
-import type { Activity } from '@modules/activities';
+import { activitiesApi, ActivityCard, type Activity } from '@modules/activities';
 import { tokens } from '@/theme/tokens';
 import { useAccount } from '@modules/identity';
 import FeaturedEventCard from './FeaturedEventCard';
-import { ActivityCard } from '@modules/activities';
 
 interface HomeClientProps {
   activities: Activity[];
 }
 
-export default function HomeClient({ activities }: HomeClientProps) {
+export default function HomeClient({ activities: initialActivities }: HomeClientProps) {
   const { currentUser } = useAccount();
+  const { data: activities = [], isLoading } = useQuery({
+    queryKey: ['home-activities'],
+    queryFn: async () => {
+      const res = await activitiesApi.list({ pageNumber: 1, pageSize: 6, sortBy: 'hot' });
+      return res?.data ?? [];
+    },
+    initialData: initialActivities.length > 0 ? initialActivities : undefined,
+    staleTime: 30_000,
+    retry: 2,
+  });
+
   const featuredActivity =
     activities.find((a) => !a.isCancelled) ??
     activities[0];
@@ -71,7 +82,7 @@ export default function HomeClient({ activities }: HomeClientProps) {
               display: 'grid',
               gridTemplateColumns: {
                 xs: '1fr',
-                lg: featuredActivity ? 'minmax(0, 1.15fr) minmax(340px, 420px)' : '1fr',
+                lg: featuredActivity || isLoading ? 'minmax(0, 1.15fr) minmax(340px, 420px)' : '1fr',
               },
               alignItems: 'center',
               gap: { xs: 5, lg: 6 },
@@ -198,17 +209,26 @@ export default function HomeClient({ activities }: HomeClientProps) {
             </Box>
 
             {/* Right Column: Featured Event Spotlight Ticket */}
-            {featuredActivity && (
+            {featuredActivity ? (
               <Box sx={{ width: '100%', display: 'flex', justifyContent: { xs: 'center', lg: 'flex-end' } }}>
                 <FeaturedEventCard activity={featuredActivity} />
               </Box>
-            )}
+            ) : isLoading ? (
+              <Box sx={{ width: '100%', display: 'flex', justifyContent: { xs: 'center', lg: 'flex-end' } }}>
+                <Skeleton
+                  variant="rounded"
+                  width={380}
+                  height={420}
+                  sx={{ borderRadius: '20px', bgcolor: tokens.surface2 }}
+                />
+              </Box>
+            ) : null}
           </Box>
         </Container>
       </Box>
 
       {/* Upcoming Events Section */}
-      {upcomingActivities.length > 0 && (
+      {(upcomingActivities.length > 0 || isLoading) && (
         <Box sx={{ py: { xs: 5, md: 7 }, borderTop: `1px solid ${tokens.border}` }}>
           <Container maxWidth="lg">
             <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', mb: 4, flexWrap: 'wrap', gap: 2 }}>
@@ -232,11 +252,21 @@ export default function HomeClient({ activities }: HomeClientProps) {
             </Box>
 
             <Grid container spacing={3}>
-              {upcomingActivities.map((act) => (
-                <Grid key={act.id} size={{ xs: 12, sm: 6, lg: 4 }}>
-                  <ActivityCard activity={act} currentUsername={currentUser?.username} />
-                </Grid>
-              ))}
+              {upcomingActivities.length > 0
+                ? upcomingActivities.map((act) => (
+                    <Grid key={act.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+                      <ActivityCard activity={act} currentUsername={currentUser?.username} />
+                    </Grid>
+                  ))
+                : [0, 1, 2].map((i) => (
+                    <Grid key={i} size={{ xs: 12, sm: 6, lg: 4 }}>
+                      <Skeleton
+                        variant="rounded"
+                        height={340}
+                        sx={{ borderRadius: '18px', bgcolor: tokens.surface2 }}
+                      />
+                    </Grid>
+                  ))}
             </Grid>
           </Container>
         </Box>

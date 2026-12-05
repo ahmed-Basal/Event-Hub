@@ -45,7 +45,7 @@ export async function serverFetch<T>(path: string): Promise<ApiResponse<T> | nul
 
     const res = await fetch(`${getInternalApiUrl()}${path}`, {
       headers,
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(15000),
       ...(accessToken ? { cache: 'no-store' as const } : { next: { revalidate: 15 } }),
     });
 
