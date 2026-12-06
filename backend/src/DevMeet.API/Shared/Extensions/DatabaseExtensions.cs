@@ -1,4 +1,5 @@
 using System.Data;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -7,6 +8,47 @@ namespace DevMeet.API.Shared.Extensions;
 
 public static class DatabaseExtensions
 {
+    public static string GetActivityLockKey(string activityId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(activityId, nameof(activityId));
+        return $"activity:{activityId.Trim()}";
+    }
+
+    public static async Task AcquireActivityLockAsync(
+        this DatabaseFacade database,
+        string activityId,
+        CancellationToken ct = default)
+    {
+        var lockKey = GetActivityLockKey(activityId);
+
+        if (database.IsNpgsql())
+        {
+            await database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtext({lockKey}))", ct);
+        }
+        else if (database.IsSqlServer())
+        {
+            var resultParam = new SqlParameter
+            {
+                ParameterName = "@lockResult",
+                SqlDbType = SqlDbType.Int,
+                Direction = ParameterDirection.Output
+            };
+            var resourceParam = new SqlParameter("@resource", SqlDbType.NVarChar, 255) { Value = lockKey };
+
+            await database.ExecuteSqlRawAsync(
+                "EXEC @lockResult = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000",
+                [resultParam, resourceParam],
+                ct);
+
+            var lockCode = resultParam.Value is int code ? code : -999;
+            if (lockCode < 0)
+            {
+                throw new TimeoutException($"Failed to acquire SQL Server application lock '{lockKey}' (sp_getapplock returned {lockCode}).");
+            }
+        }
+    }
+
     public static bool IsSqlServerConnection(IConfiguration config, string? connectionString)
     {
         var provider = config["DatabaseProvider"];

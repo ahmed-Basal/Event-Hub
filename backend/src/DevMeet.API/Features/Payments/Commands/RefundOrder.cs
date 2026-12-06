@@ -3,6 +3,7 @@ using DevMeet.API.Features.Activities;
 using DevMeet.API.Features.Audit;
 using DevMeet.API.Features.Notifications;
 using DevMeet.API.Shared;
+using DevMeet.API.Shared.Extensions;
 using FastEndpoints;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
@@ -31,23 +32,30 @@ public sealed class RefundOrderEndpoint(
 
     public override async Task HandleAsync(RefundOrderRequest req, CancellationToken ct)
     {
-        var order = await db.TicketOrders.FirstOrDefaultAsync(o => o.Id == req.OrderId, ct);
-        if (order is null)
+        var preview = await db.TicketOrders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == req.OrderId, ct);
+        if (preview is null)
         {
             await Send.ResponseAsync(ApiResponse<string>.Fail(HttpStatusCode.NotFound, "Order not found."), 404, ct);
             return;
         }
 
-        var (allowed, reason) = order.ValidateRefund();
+        if (preview.Status == PaymentStatus.Refunded)
+        {
+            await Send.OkAsync(ApiResponse<string>.Ok("Order already refunded."), ct);
+            return;
+        }
+
+        var (allowed, reason) = preview.ValidateRefund();
         if (!allowed)
         {
             await Send.ResponseAsync(ApiResponse<string>.Fail(HttpStatusCode.BadRequest, reason!), 400, ct);
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
+        // Stripe refund uses a deterministic IdempotencyKey ("refund:{paymentIntentId}") so concurrent calls are idempotent.
+        if (!string.IsNullOrWhiteSpace(preview.StripePaymentIntentId))
         {
-            var refunded = await paymentService.RefundPaymentAsync(order.StripePaymentIntentId, ct);
+            var refunded = await paymentService.RefundPaymentAsync(preview.StripePaymentIntentId, ct);
             if (!refunded)
             {
                 await Send.ResponseAsync(
@@ -58,29 +66,99 @@ public sealed class RefundOrderEndpoint(
             }
         }
 
-        order.MarkRefunded();
-        var (activity, promotedUserId) = await TicketFulfillment.ApplyRefundedOrderToActivityAsync(db, order, ct);
-        auditLogger.Stage(
-            "OrderRefunded",
-            "TicketOrder",
-            order.Id,
-            new { order.ActivityId, order.UserId, order.Amount, order.Currency });
+        TicketOrder? refundedOrder = null;
+        Activity? refundedActivity = null;
+        string? promotedUserId = null;
+        bool alreadyRefunded = false;
+        bool notFound = false;
+        bool concurrencyConflict = false;
+        string? conflictReason = null;
 
-        try
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            await db.SaveChangesAsync(ct);
+            db.ChangeTracker.Clear();
+            refundedOrder = null;
+            refundedActivity = null;
+            promotedUserId = null;
+            alreadyRefunded = false;
+            notFound = false;
+            concurrencyConflict = false;
+            conflictReason = null;
+
+            await using var tx = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(ct)
+                : null;
+
+            await db.Database.AcquireActivityLockAsync(preview.ActivityId, ct);
+
+            var order = await db.TicketOrders.FirstOrDefaultAsync(o => o.Id == req.OrderId, ct);
+            if (order is null)
+            {
+                notFound = true;
+                return;
+            }
+
+            if (order.Status == PaymentStatus.Refunded)
+            {
+                alreadyRefunded = true;
+                return;
+            }
+
+            var (canRefundNow, validationReason) = order.ValidateRefund();
+            if (!canRefundNow)
+            {
+                concurrencyConflict = true;
+                conflictReason = validationReason;
+                return;
+            }
+
+            order.MarkRefunded();
+            var (activity, promoted) = await TicketFulfillment.ApplyRefundedOrderToActivityAsync(db, order, ct);
+            auditLogger.Stage(
+                "OrderRefunded",
+                "TicketOrder",
+                order.Id,
+                new { order.ActivityId, order.UserId, order.Amount, order.Currency });
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                if (tx is not null)
+                    await tx.CommitAsync(ct);
+                refundedOrder = order;
+                refundedActivity = activity;
+                promotedUserId = promoted;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                concurrencyConflict = true;
+            }
+        });
+
+        if (notFound)
+        {
+            await Send.ResponseAsync(ApiResponse<string>.Fail(HttpStatusCode.NotFound, "Order not found."), 404, ct);
+            return;
         }
-        catch (DbUpdateConcurrencyException)
+
+        if (alreadyRefunded)
+        {
+            await Send.OkAsync(ApiResponse<string>.Ok("Order already refunded."), ct);
+            return;
+        }
+
+        if (concurrencyConflict || refundedOrder is null)
         {
             await Send.ResponseAsync(
-                ApiResponse<string>.Fail(HttpStatusCode.Conflict, "Order state changed concurrently. Please refresh and retry."),
+                ApiResponse<string>.Fail(HttpStatusCode.Conflict, conflictReason ?? "Order state changed concurrently. Please refresh and retry."),
                 409,
                 ct);
             return;
         }
 
         await TicketFulfillment.SendRefundedOrderSideEffectsAsync(
-            order, activity, promotedUserId, notifications, waitlistNotifier, ct);
+            refundedOrder, refundedActivity, promotedUserId, notifications, waitlistNotifier, ct);
 
         await outputCache.EvictByTagAsync("activities", ct);
         await Send.OkAsync(ApiResponse<string>.Ok("Order refunded."), ct);

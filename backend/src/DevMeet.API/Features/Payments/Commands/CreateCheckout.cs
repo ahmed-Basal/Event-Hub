@@ -3,6 +3,7 @@ using System.Text.Json;
 using DevMeet.API.Features.Activities;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Shared;
+using DevMeet.API.Shared.Extensions;
 using FastEndpoints;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -69,6 +70,7 @@ public sealed class CreateCheckoutEndpoint(
 
         Activity? activity = null;
         TicketOrder? order = null;
+        IdempotencyRecord? cachedInsideLock = null;
         (bool Failed, string Reason, int StatusCode) failure = default;
 
         var strategy = db.Database.CreateExecutionStrategy();
@@ -77,6 +79,7 @@ public sealed class CreateCheckoutEndpoint(
             db.ChangeTracker.Clear();
             activity = null;
             order = null;
+            cachedInsideLock = null;
             failure = default;
 
             await using var tx = db.Database.IsRelational()
@@ -93,20 +96,20 @@ public sealed class CreateCheckoutEndpoint(
                 return;
             }
 
-            if (db.Database.IsNpgsql())
-            {
-                await db.Database.ExecuteSqlInterpolatedAsync(
-                    $"SELECT pg_advisory_xact_lock(hashtext({activity.Id}))", ct);
-            }
-            else if (db.Database.IsSqlServer())
-            {
-                var lockKey = $"checkout:{activity.Id}";
-                await db.Database.ExecuteSqlInterpolatedAsync(
-                    $"EXEC sp_getapplock @Resource = {lockKey}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000", ct);
-            }
-
             if (db.Database.IsNpgsql() || db.Database.IsSqlServer())
             {
+                await db.Database.AcquireActivityLockAsync(activity.Id, ct);
+
+                if (scopeKey is not null)
+                {
+                    cachedInsideLock = await db.IdempotencyRecords.AsNoTracking()
+                        .FirstOrDefaultAsync(r => r.ScopeKey == scopeKey && r.ExpiresAtUtc > DateTimeOffset.UtcNow, ct);
+                    if (cachedInsideLock is not null)
+                    {
+                        return;
+                    }
+                }
+
                 activity = await db.Activities.AsNoTracking()
                     .Include(a => a.Attendees)
                     .FirstOrDefaultAsync(a => a.Id == activity.Id, ct);
@@ -162,6 +165,14 @@ public sealed class CreateCheckoutEndpoint(
                 await tx.CommitAsync(ct);
             }
         });
+
+        if (cachedInsideLock is not null)
+        {
+            HttpContext.Response.ContentType = "application/json";
+            HttpContext.Response.StatusCode = cachedInsideLock.StatusCode;
+            await HttpContext.Response.WriteAsync(cachedInsideLock.ResponseJson, ct);
+            return;
+        }
 
         if (failure.Failed || activity is null || order is null)
         {

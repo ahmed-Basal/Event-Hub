@@ -64,6 +64,11 @@ public sealed class CheckInTicketEndpoint(
         try
         {
             order.CheckIn(currentUser.UserId);
+            auditLogger.Stage(
+                "TicketCheckedIn",
+                "TicketOrder",
+                order.Id,
+                new { order.ActivityId, order.UserId, order.CheckInCode });
             await db.SaveChangesAsync(ct);
         }
         catch (InvalidOperationException ex)
@@ -71,13 +76,14 @@ public sealed class CheckInTicketEndpoint(
             await Send.ResponseAsync(ApiResponse<CheckInTicketResult>.Fail(HttpStatusCode.BadRequest, ex.Message), 400, ct);
             return;
         }
-
-        await auditLogger.LogAsync(
-            "TicketCheckedIn",
-            "TicketOrder",
-            order.Id,
-            new { order.ActivityId, order.UserId, order.CheckInCode },
-            ct);
+        catch (DbUpdateConcurrencyException)
+        {
+            await Send.ResponseAsync(
+                ApiResponse<CheckInTicketResult>.Fail(HttpStatusCode.Conflict, "This ticket was already checked in or modified concurrently. Please refresh."),
+                409,
+                ct);
+            return;
+        }
 
         var attendee = await db.Users.AsNoTracking()
             .Where(u => u.Id == order.UserId)

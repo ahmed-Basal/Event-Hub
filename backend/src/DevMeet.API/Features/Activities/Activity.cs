@@ -320,6 +320,20 @@ public sealed class Activity
         Currency = string.IsNullOrWhiteSpace(currency) ? "usd" : currency.Trim().ToLowerInvariant();
     }
 
+    public (bool Allowed, string? Reason) ValidateCapacityUpdate(int? newMaxCapacity, int activePendingOrders = 0)
+    {
+        if (newMaxCapacity is <= 0)
+            return (false, "MaxCapacity must be greater than zero.");
+
+        var reservedSeats = _attendees.Count + Math.Max(0, activePendingOrders);
+        if (newMaxCapacity.HasValue && newMaxCapacity.Value < reservedSeats)
+        {
+            return (false, $"MaxCapacity cannot be less than current attendees and active pending checkouts ({reservedSeats}).");
+        }
+
+        return (true, null);
+    }
+
     public void UpdateCapacity(int? maxCapacity)
     {
         if (maxCapacity is <= 0)

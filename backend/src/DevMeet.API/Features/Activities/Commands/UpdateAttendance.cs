@@ -2,6 +2,7 @@ using System.Net;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Features.Notifications;
 using DevMeet.API.Shared;
+using DevMeet.API.Shared.Extensions;
 using FastEndpoints;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
@@ -59,20 +60,9 @@ public sealed class UpdateAttendanceEndpoint(
                 return;
             }
 
-            if (db.Database.IsNpgsql())
-            {
-                await db.Database.ExecuteSqlInterpolatedAsync(
-                    $"SELECT pg_advisory_xact_lock(hashtext({activity.Id}))", ct);
-            }
-            else if (db.Database.IsSqlServer())
-            {
-                var lockKey = $"activity:{activity.Id}";
-                await db.Database.ExecuteSqlInterpolatedAsync(
-                    $"EXEC sp_getapplock @Resource = {lockKey}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000", ct);
-            }
-
             if (db.Database.IsNpgsql() || db.Database.IsSqlServer())
             {
+                await db.Database.AcquireActivityLockAsync(activity.Id, ct);
                 db.ChangeTracker.Clear();
                 activity = await db.Activities
                     .Include(a => a.Attendees)

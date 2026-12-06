@@ -2,6 +2,7 @@ using DevMeet.API.Features.Activities;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Features.Notifications;
 using DevMeet.API.Shared;
+using DevMeet.API.Shared.Extensions;
 using FastEndpoints;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Data.SqlClient;
@@ -43,110 +44,148 @@ public sealed class ProcessStripeWebhookEndpoint(
             return;
         }
 
-        if (await db.ProcessedWebhookEvents.AnyAsync(e => e.EventId == parsed.EventId, ct))
+        if (await db.ProcessedWebhookEvents.AsNoTracking().AnyAsync(e => e.EventId == parsed.EventId, ct))
         {
             await Send.OkAsync(new StripeWebhookResponse(Received: true, Duplicate: true), ct);
             return;
         }
-
-        db.ProcessedWebhookEvents.Add(ProcessedWebhookEvent.Create(parsed.EventId, parsed.EventType, parsed.OrderId));
 
         TicketOrder? fulfilledOrder = null;
         Activity? fulfilledActivity = null;
         TicketOrder? refundedOrder = null;
         Activity? refundedActivity = null;
         string? promotedUserId = null;
+        string? latePaymentIntentToRefund = null;
+        string? lateExpiredOrderId = null;
+        bool isDuplicate = false;
 
-        switch (parsed.EventType)
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            case "checkout.session.completed":
-            case "checkout.session.async_payment_succeeded":
-            {
-                if (!string.IsNullOrWhiteSpace(parsed.PaymentStatus) &&
-                    !string.Equals(parsed.PaymentStatus, "paid", StringComparison.OrdinalIgnoreCase))
-                {
-                    logger.LogInformation(
-                        "Deferring fulfillment for session {SessionId} with payment_status={PaymentStatus}.",
-                        parsed.SessionId,
-                        parsed.PaymentStatus);
-                    break;
-                }
+            db.ChangeTracker.Clear();
+            fulfilledOrder = null;
+            fulfilledActivity = null;
+            refundedOrder = null;
+            refundedActivity = null;
+            promotedUserId = null;
+            latePaymentIntentToRefund = null;
+            lateExpiredOrderId = null;
+            isDuplicate = false;
 
-                var order = await FindOrderAsync(parsed, ct);
-                if (order is not null && order.Status == PaymentStatus.Pending)
+            await using var tx = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(ct)
+                : null;
+
+            var targetActivityId = await ResolveActivityIdForWebhookAsync(parsed, ct);
+            if (!string.IsNullOrWhiteSpace(targetActivityId))
+            {
+                await db.Database.AcquireActivityLockAsync(targetActivityId, ct);
+            }
+
+            if (await db.ProcessedWebhookEvents.AsNoTracking().AnyAsync(e => e.EventId == parsed.EventId, ct))
+            {
+                isDuplicate = true;
+                return;
+            }
+
+            db.ProcessedWebhookEvents.Add(ProcessedWebhookEvent.Create(parsed.EventId, parsed.EventType, parsed.OrderId));
+
+            switch (parsed.EventType)
+            {
+                case "checkout.session.completed":
+                case "checkout.session.async_payment_succeeded":
                 {
-                    order.MarkPaid(parsed.PaymentIntentId);
-                    fulfilledOrder = order;
-                    fulfilledActivity = await TicketFulfillment.ApplyPaidOrderToActivityAsync(db, order, ct);
-                }
-                else if (order is not null && order.Status == PaymentStatus.Failed)
-                {
-                    logger.LogCritical(
-                        "Paid checkout.session.completed received for expired/failed order {OrderId} (PaymentIntent={PaymentIntentId}). Initiating automatic refund.",
-                        order.Id,
-                        parsed.PaymentIntentId);
-                    if (!string.IsNullOrWhiteSpace(parsed.PaymentIntentId))
+                    if (!string.IsNullOrWhiteSpace(parsed.PaymentStatus) &&
+                        !string.Equals(parsed.PaymentStatus, "paid", StringComparison.OrdinalIgnoreCase))
                     {
-                        await paymentService.RefundPaymentAsync(parsed.PaymentIntentId, ct);
+                        logger.LogInformation(
+                            "Deferring fulfillment for session {SessionId} with payment_status={PaymentStatus}.",
+                            parsed.SessionId,
+                            parsed.PaymentStatus);
+                        break;
                     }
-                }
-                break;
-            }
-            case "checkout.session.expired":
-            {
-                var order = await FindOrderAsync(parsed, ct);
-                if (order is not null && order.Status == PaymentStatus.Pending)
-                {
-                    order.MarkExpired();
-                }
-                break;
-            }
-            case "charge.refunded":
-            {
-                if (!parsed.IsFullRefund)
-                {
-                    logger.LogInformation("Ignoring partial refund webhook {EventId}.", parsed.EventId);
+
+                    var order = await FindOrderAsync(parsed, ct);
+                    if (order is not null && order.Status == PaymentStatus.Pending)
+                    {
+                        order.MarkPaid(parsed.PaymentIntentId);
+                        fulfilledOrder = order;
+                        fulfilledActivity = await TicketFulfillment.ApplyPaidOrderToActivityAsync(db, order, ct);
+                    }
+                    else if (order is not null && order.Status == PaymentStatus.Failed)
+                    {
+                        lateExpiredOrderId = order.Id;
+                        latePaymentIntentToRefund = parsed.PaymentIntentId;
+                    }
                     break;
                 }
-
-                TicketOrder? order = null;
-                if (!string.IsNullOrWhiteSpace(parsed.PaymentIntentId))
+                case "checkout.session.expired":
                 {
-                    order = await db.TicketOrders.FirstOrDefaultAsync(
-                        o => o.StripePaymentIntentId == parsed.PaymentIntentId, ct);
+                    var order = await FindOrderAsync(parsed, ct);
+                    if (order is not null && order.Status == PaymentStatus.Pending)
+                    {
+                        order.MarkExpired();
+                    }
+                    break;
                 }
-                order ??= await FindOrderAsync(parsed, ct);
-
-                if (order is not null && order.Status == PaymentStatus.Paid)
+                case "charge.refunded":
                 {
-                    order.MarkRefunded();
-                    refundedOrder = order;
-                    (refundedActivity, promotedUserId) = await TicketFulfillment.ApplyRefundedOrderToActivityAsync(db, order, ct);
+                    if (!parsed.IsFullRefund)
+                    {
+                        logger.LogInformation("Ignoring partial refund webhook {EventId}.", parsed.EventId);
+                        break;
+                    }
+
+                    var order = await FindOrderForRefundAsync(parsed, ct);
+                    if (order is not null && order.Status == PaymentStatus.Paid)
+                    {
+                        order.MarkRefunded();
+                        refundedOrder = order;
+                        (refundedActivity, promotedUserId) = await TicketFulfillment.ApplyRefundedOrderToActivityAsync(db, order, ct);
+                    }
+                    break;
                 }
-                break;
+                default:
+                    logger.LogDebug("Ignoring unhandled Stripe webhook event {EventType} ({EventId}).", parsed.EventType, parsed.EventId);
+                    break;
             }
-            default:
-                logger.LogDebug("Ignoring unhandled Stripe webhook event {EventType} ({EventId}).", parsed.EventType, parsed.EventId);
-                break;
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                if (tx is not null)
+                    await tx.CommitAsync(ct);
+            }
+            catch (DbUpdateException ex) when (
+                (ex.InnerException is PostgresException { SqlState: "23505" } pgEx &&
+                 (pgEx.ConstraintName is null || pgEx.ConstraintName.Contains("ProcessedWebhookEvents", StringComparison.OrdinalIgnoreCase))) ||
+                (ex.InnerException is SqlException { Number: 2601 or 2627 } sqlEx &&
+                 sqlEx.Message.Contains("ProcessedWebhookEvents", StringComparison.OrdinalIgnoreCase)))
+            {
+                isDuplicate = true;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                isDuplicate = true;
+            }
+        });
+
+        if (isDuplicate)
+        {
+            await Send.OkAsync(new StripeWebhookResponse(Received: true, Duplicate: true), ct);
+            return;
         }
 
-        try
+        if (!string.IsNullOrWhiteSpace(lateExpiredOrderId))
         {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex) when (
-            (ex.InnerException is PostgresException { SqlState: "23505" } pgEx &&
-             (pgEx.ConstraintName is null || pgEx.ConstraintName.Contains("ProcessedWebhookEvents", StringComparison.OrdinalIgnoreCase))) ||
-            (ex.InnerException is SqlException { Number: 2601 or 2627 } sqlEx &&
-             sqlEx.Message.Contains("ProcessedWebhookEvents", StringComparison.OrdinalIgnoreCase)))
-        {
-            await Send.OkAsync(new StripeWebhookResponse(Received: true, Duplicate: true), ct);
-            return;
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            await Send.OkAsync(new StripeWebhookResponse(Received: true, Duplicate: true), ct);
-            return;
+            logger.LogCritical(
+                "Paid checkout.session.completed received for expired/failed order {OrderId} (PaymentIntent={PaymentIntentId}). Initiating automatic refund.",
+                lateExpiredOrderId,
+                latePaymentIntentToRefund);
+            if (!string.IsNullOrWhiteSpace(latePaymentIntentToRefund))
+            {
+                await paymentService.RefundPaymentAsync(latePaymentIntentToRefund, ct);
+            }
         }
 
         if (fulfilledOrder is not null)
@@ -165,6 +204,49 @@ public sealed class ProcessStripeWebhookEndpoint(
         }
 
         await Send.OkAsync(new StripeWebhookResponse(Received: true), ct);
+    }
+
+    private async Task<string?> ResolveActivityIdForWebhookAsync(WebhookParseResult parsed, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(parsed.OrderId))
+        {
+            var activityId = await db.TicketOrders.AsNoTracking()
+                .Where(o => o.Id == parsed.OrderId)
+                .Select(o => o.ActivityId)
+                .FirstOrDefaultAsync(ct);
+            if (!string.IsNullOrWhiteSpace(activityId)) return activityId;
+        }
+
+        if (!string.IsNullOrWhiteSpace(parsed.PaymentIntentId))
+        {
+            var activityId = await db.TicketOrders.AsNoTracking()
+                .Where(o => o.StripePaymentIntentId == parsed.PaymentIntentId)
+                .Select(o => o.ActivityId)
+                .FirstOrDefaultAsync(ct);
+            if (!string.IsNullOrWhiteSpace(activityId)) return activityId;
+        }
+
+        if (!string.IsNullOrWhiteSpace(parsed.SessionId))
+        {
+            return await db.TicketOrders.AsNoTracking()
+                .Where(o => o.StripeSessionId == parsed.SessionId)
+                .Select(o => o.ActivityId)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        return null;
+    }
+
+    private async Task<TicketOrder?> FindOrderForRefundAsync(WebhookParseResult parsed, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(parsed.PaymentIntentId))
+        {
+            var byIntent = await db.TicketOrders.FirstOrDefaultAsync(
+                o => o.StripePaymentIntentId == parsed.PaymentIntentId, ct);
+            if (byIntent is not null) return byIntent;
+        }
+
+        return await FindOrderAsync(parsed, ct);
     }
 
     private async Task<TicketOrder?> FindOrderAsync(WebhookParseResult parsed, CancellationToken ct)

@@ -1,7 +1,9 @@
 using System.Net;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Features.Notifications;
+using DevMeet.API.Features.Payments;
 using DevMeet.API.Shared;
+using DevMeet.API.Shared.Extensions;
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.OutputCaching;
@@ -73,32 +75,102 @@ public sealed class EditActivityEndpoint(
 
     public override async Task HandleAsync(EditActivityRequest req, CancellationToken ct)
     {
-        var activity = await db.Activities.Include(a => a.Attendees)
-            .FirstOrDefaultAsync(a => a.Id == req.Id || a.Slug == req.Id, ct);
+        Activity? activity = null;
+        bool notFound = false;
+        bool concurrencyConflict = false;
+        string? capacityError = null;
+        List<string> recipientIds = [];
 
-        if (activity is null)
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            activity = null;
+            notFound = false;
+            concurrencyConflict = false;
+            capacityError = null;
+            recipientIds = [];
+
+            await using var tx = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(ct)
+                : null;
+
+            var canonicalId = await db.Activities.AsNoTracking()
+                .Where(a => a.Id == req.Id || a.Slug == req.Id)
+                .Select(a => a.Id)
+                .FirstOrDefaultAsync(ct);
+
+            if (canonicalId is null)
+            {
+                notFound = true;
+                return;
+            }
+
+            await db.Database.AcquireActivityLockAsync(canonicalId, ct);
+
+            activity = await db.Activities
+                .Include(a => a.Attendees)
+                .FirstOrDefaultAsync(a => a.Id == canonicalId, ct);
+
+            if (activity is null)
+            {
+                notFound = true;
+                return;
+            }
+
+            var cutoff = DateTimeOffset.UtcNow.AddMinutes(-30);
+            var activePendingOrders = await db.TicketOrders.AsNoTracking()
+                .CountAsync(o =>
+                    o.ActivityId == activity.Id &&
+                    o.Status == PaymentStatus.Pending &&
+                    o.CreatedAt > cutoff, ct);
+
+            var (allowed, reason) = activity.ValidateCapacityUpdate(req.MaxCapacity, activePendingOrders);
+            if (!allowed)
+            {
+                capacityError = reason;
+                return;
+            }
+
+            activity.UpdateDetails(req.Title, req.Description, req.Category, req.Date, req.Level, req.Image, req.Tags);
+            activity.UpdateLocation(req.City, req.Venue, req.Latitude, req.Longitude);
+            activity.UpdatePricing(req.Price, req.Currency);
+            activity.UpdateCapacity(req.MaxCapacity);
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                if (tx is not null)
+                    await tx.CommitAsync(ct);
+                recipientIds = activity.Attendees.Select(a => a.UserId).ToList();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                concurrencyConflict = true;
+            }
+        });
+
+        if (notFound || activity is null)
         {
             await Send.ResponseAsync(ApiResponse<string>.Fail(HttpStatusCode.NotFound, "Activity not found."), 404, ct);
             return;
         }
 
-        if (req.MaxCapacity.HasValue && req.MaxCapacity.Value < activity.Attendees.Count)
+        if (concurrencyConflict)
         {
             await Send.ResponseAsync(
-                ApiResponse<string>.Fail(HttpStatusCode.BadRequest, $"MaxCapacity cannot be less than current attendees ({activity.Attendees.Count})."),
-                400,
+                ApiResponse<string>.Fail(HttpStatusCode.Conflict, "Activity was modified concurrently. Please refresh and try again."),
+                409,
                 ct);
             return;
         }
 
-        activity.UpdateDetails(req.Title, req.Description, req.Category, req.Date, req.Level, req.Image, req.Tags);
-        activity.UpdateLocation(req.City, req.Venue, req.Latitude, req.Longitude);
-        activity.UpdatePricing(req.Price, req.Currency);
-        activity.UpdateCapacity(req.MaxCapacity);
+        if (capacityError is not null)
+        {
+            await Send.ResponseAsync(ApiResponse<string>.Fail(HttpStatusCode.BadRequest, capacityError), 400, ct);
+            return;
+        }
 
-        await db.SaveChangesAsync(ct);
-
-        var recipientIds = activity.Attendees.Select(a => a.UserId).ToList();
         await notifications.SendToManyAsync(
             recipientIds,
             NotificationType.ActivityUpdated,
