@@ -1,49 +1,51 @@
 # DevMeet Egypt (Event-Hub) — Architecture Blueprint
 
 > **Architecture Style:** Zero-Layer Feature-First Vertical Slice Architecture (`Features/<Area>/Commands|Queries`)  
-> **Backend:** .NET 11 / ASP.NET Core / FastEndpoints / EF Core (Migrations) / PostgreSQL 17 / Redis 7 / Hangfire / OutputCache / SignalR / SSE  
-> **Frontend:** Next.js 15 (App Router) / React 19 / TypeScript (`openapi-typescript`) / MUI v7 / TanStack Query (BFF Pattern)  
-> **Identity:** Keycloak 26.1 (OIDC via Next.js BFF + AES-256-GCM Encrypted `HttpOnly` Session Cookie)
+> **Backend:** .NET 11 / ASP.NET Core / FastEndpoints / EF Core (Dual Engine: PostgreSQL 17 & Azure SQL Server) / Redis 7 (optional) / Hangfire / OutputCache / SignalR / SSE  
+> **Frontend:** Next.js 15 (App Router, Standalone) / React 19 / TypeScript (`openapi-typescript`) / MUI v7 / TanStack Query (BFF Pattern)  
+> **Identity:** Dual IDP — Keycloak 26.1 (OIDC PKCE + AES-256-GCM Encrypted `HttpOnly` BFF Cookie) & Clerk (Cloud / Azure)  
+> **Cloud Deployment:** Zero-Cost Azure (`F1 Free` Linux App Services + Azure SQL Serverless Free Offer with `AutoPause`)
 
 ---
 
 ## 1. Repository & Project Topology
 
 ```text
-├── frontend/                                # Next.js 15 App Router + BFF
+├── frontend/                                # Next.js 15 App Router + BFF (output: 'standalone')
 │   ├── Dockerfile
+│   ├── e2e/                                 # 15 Playwright E2E tests (RBAC, mutations, coverage, live smoke)
 │   └── src/
 │       ├── app/                             # Pages, error boundaries, server RBAC guards, /api/auth/* & /api/proxy/*
 │       ├── core/                            # Independent core: API client, schema.d.ts, auth/types.ts, bffSession, serverFetch
 │       ├── layout/                          # AppShell, NavBar, Footer
-│       ├── middleware.ts                    # Route guard (/createActivity, /manage, /admin)
+│       ├── middleware.ts                    # Route guard (/createActivity, /manage, /admin, /tickets)
 │       ├── modules/                         # 8 Feature modules (activities, admin, comments, home, identity, notifications, payments, profiles)
-│       ├── theme/                           # MUI theme & design tokens
-│       └── ui/                              # Shared form fields & map component
+│       ├── theme/                           # MUI theme, design tokens & dark Clerk appearance
+│       └── ui/                              # Shared form fields & Leaflet map component
 └── backend/                                 # Single-Project .NET 11 Feature-First VSA
     ├── DevMeet.slnx                         # DevMeet.API + Core.Tests + Integration.Tests
     ├── Dockerfile                           # Defaults to ASPNETCORE_ENVIRONMENT=Production + HEALTHCHECK
     ├── src/
     │   └── DevMeet.API/
     │       ├── Program.cs                   # Minimal composition root + --migrate-only & --export-openapi CLI modes
-    │       ├── AppDbContext.cs              # Minimal DbContext (DbSets + ApplyConfigurationsFromAssembly)
+    │       ├── AppDbContext.cs              # Dual-engine DbContext (PostgreSQL xmin / SQL Server RowVersion + index/cascade guards)
     │       ├── AppDbContextFactory.cs       # Design-time EF Core migration factory
-    │       ├── DbSeeder.cs                  # Idempotent demo seeder (Dev/Docker only)
+    │       ├── DbSeeder.cs                  # Idempotent demo seeder (Dev/Docker & optional Azure Demo)
     │       ├── openapi.v1.json              # Exported OpenAPI 3.x contract for frontend codegen
     │       ├── Migrations/                  # Official EF Core PostgreSQL migrations
     │       ├── Shared/                      # IFeatureInstaller, IRecurringJobRegistrar, DevMeetMetrics, ExceptionMiddleware, Extensions/
     │       └── Features/                    # Self-contained vertical slices
-    │           ├── Activities/              # Activity.cs (ToggleAttendance + guards + EF Config), WaitlistPromotionNotifier, ActivitiesFeature, Commands/ & Queries/
+    │           ├── Activities/              # Activity.cs (ToggleAttendance + capacity/checkout guards + EF Config), WaitlistPromotionNotifier, Commands/ & Queries/
     │           ├── Admin/                   # AdminFeature, Commands/ (DeleteActivityAsAdmin, ToggleCancelActivity) & Queries/ (GetAdminDashboard)
     │           ├── Audit/                   # AuditLog.cs (Entity + EF Config + AuditLogger.Stage/LogAsync), AuditFeature & Queries/
     │           ├── Comments/                # Comment.cs, CommentHub.cs (SignalR + Redis Backplane) & Commands/CreateCommentTicket.cs
     │           ├── Diagnostics/             # Queries/DiagnosticsEndpoints.cs (filtered out outside Development)
-    │           ├── Identity/                # AppUser.cs, KeycloakAuth.cs, UserRoleCache, EmailService, IdentityFeature, Commands/ & Queries/
-    │           ├── Notifications/           # Notification.cs, NotificationService (Redis-backed SSE Broker), NotificationsFeature, Commands/ & Queries/
-    │           ├── Payments/                # TicketOrder.cs, StripePaymentService, TicketFulfillment, PaymentsFeature, Commands/ & Queries/
-    │           └── Profiles/                # ProfileEntities.cs, PhotoAccessor, ProfilesFeature, Commands/ & Queries/
+    │           ├── Identity/                # AppUser.cs, KeycloakAuth.cs (Clerk + Keycloak JWT), UserRoleCache, EmailService, Commands/ & Queries/
+    │           ├── Notifications/           # Notification.cs, NotificationService (Redis + local SSE Broker), Commands/ & Queries/
+    │           ├── Payments/                # TicketOrder.cs, StripePaymentService (Stripe + Sandbox), TicketFulfillment, Commands/ & Queries/
+    │           └── Profiles/                # ProfileEntities.cs (Photo + StoredPhoto), PhotoAccessor, Commands/ & Queries/
     └── tests/
-        ├── Core.Tests/                      # 46 Unit, Security/Reliability & ArchitectureFitnessTests
+        ├── Core.Tests/                      # 50 Unit, Concurrency/Locking, Security/Reliability & ArchitectureFitnessTests
         └── Integration.Tests/               # PostgreSQL 17 Testcontainers migrations + WebApplicationFactory endpoint tests
 ```
 
@@ -57,30 +59,41 @@
    - `Program.cs` auto-discovers all feature installers via `AddApplicationFeatures()` and `AppDbContext` discovers all EF Core configurations via `ApplyConfigurationsFromAssembly()`.
    - `ArchitectureFitnessTests` in `Core.Tests` automatically enforces slice boundaries, endpoint namespaces, DTO encapsulation (no EF entities or untyped `object` responses), and ensures `DevMeet.API.Shared` never depends on `Features`.
 
-2. **Transactional Integrity, Seat-Hold Concurrency & Multi-Instance Redis Backplane:**
-   - **Advisory-Locked Checkout & Attendance:** Both `CreateCheckoutEndpoint` and `UpdateAttendanceEndpoint` use PostgreSQL transaction-scoped advisory locks (`pg_advisory_xact_lock`) inside EF Core's execution strategy to prevent overbooking, double-promotions, and same-user duplicate pending checkouts.
-   - **Atomic Webhook Fulfillment & Audit Staging:** `ProcessStripeWebhookEndpoint`, `RefundOrderEndpoint`, `DeleteActivityAsAdminEndpoint`, and `ToggleCancelActivityEndpoint` stage `AuditLogs` via `IAuditLogger.Stage(...)` so domain mutations and audit trails commit in one atomic `SaveChangesAsync` transaction.
-   - **Zero-JWT Real-Time Auth:** Both SSE (`/api/notifications/stream`) and SignalR (`/comments`) redeem 30-second, single-use opaque tickets issued by `POST /api/notifications/ticket` and `POST /api/comments/ticket` via `IDistributedCache` / Redis.
-   - **Shared Redis Multiplexer (with graceful in-memory fallback):** When `ConnectionStrings:Redis` is present, DistributedCache, OutputCache, SignalR, and SSE Pub/Sub share a single `IConnectionMultiplexer` with `AbortOnConnectFail = false`.
+2. **Unified Concurrency Control, Seat-Hold Integrity & Deadlock-Free Locking:**
+   - **Canonical Aggregate-Root Lock (`DatabaseExtensions.AcquireActivityLockAsync`):** All concurrency-sensitive mutations (`UpdateAttendanceEndpoint`, `CreateCheckoutEndpoint`, `EditActivityEndpoint`, `SandboxCompleteOrderEndpoint`, `RefundOrderEndpoint`, `ProcessStripeWebhookEndpoint`) serialize inside EF Core's execution strategy transaction on the single canonical key `activity:{activityId}`:
+     - **PostgreSQL:** `SELECT pg_advisory_xact_lock(hashtext('activity:{id}'))`
+     - **Azure SQL Server:** `EXEC @lockResult = sp_getapplock @Resource = 'activity:{id}', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000` (explicitly throwing if `@lockResult < 0`).
+   - **Optimistic Concurrency & Conflict Handling:** Both `Activity` and `TicketOrder` carry row-version tokens (`xmin` on PostgreSQL, `RowVersion` on SQL Server). All state-mutating endpoints handle `DbUpdateConcurrencyException` gracefully (`409 Conflict` or idempotent replay).
+   - **Capacity & Checkout Guards:** `CreateCheckoutEndpoint` re-checks `IdempotencyRecords` inside the lock and reserves seats for 30-minute pending checkouts; `EditActivityEndpoint` runs `Activity.ValidateCapacityUpdate` under the lock against confirmed attendees + active pending checkouts.
+   - **Atomic Webhook Fulfillment, Check-In & Audit Staging:** `ProcessStripeWebhookEndpoint`, `RefundOrderEndpoint`, `CheckInTicketEndpoint`, `DeleteActivityAsAdminEndpoint`, and `ToggleCancelActivityEndpoint` stage `AuditLogs` via `IAuditLogger.Stage(...)` so domain mutations and audit trails commit in one atomic `SaveChangesAsync` transaction. External Stripe HTTP calls (`RefundPaymentAsync`, `CreateCheckoutSessionAsync`) execute outside DB transactions using deterministic Stripe `IdempotencyKey`s (`checkout:{orderId}`, `refund:{paymentIntentId}`).
 
-3. **Backend ↔ Frontend Contract Sync (`openapi-typescript`):**
-   - `dotnet run --project backend\src\DevMeet.API\DevMeet.API.csproj -- --export-openapi openapi.v1.json` generates the OpenAPI contract offline without DB/Redis dependencies.
+3. **Dual-Engine Database Portability (PostgreSQL 17 ↔ Azure SQL Server):**
+   - `DatabaseExtensions.IsSqlServerConnection` detects SQL Server automatically from `DatabaseProvider=SqlServer|AzureSql` or Azure SQL connection string signatures.
+   - When running against SQL Server, `AppDbContext.OnModelCreating` swaps `xmin` → `RowVersion`, caps indexed `string` columns at `450` chars (`255` for Stripe IDs), and switches `AppUser` cascade foreign keys to `DeleteBehavior.NoAction` to avoid SQL Server's multiple-cascade-path restriction.
+   - On startup, `ApplyDatabaseMigrationsAsync` checks `OBJECT_ID(N'[dbo].[Users]', N'U')` and invokes `IRelationalDatabaseCreator.CreateTablesAsync()` on SQL Server so EF Core application tables initialize cleanly even after `Hangfire.SqlServer` creates its `[hangfire]` schema first.
+
+4. **Graceful Degradation for Zero-Cost Cloud Deployments (Azure Free Tier):**
+   - **Redis Optionality:** When `ConnectionStrings:Redis` is present, DistributedCache, OutputCache, SignalR, and SSE Pub/Sub share a single `IConnectionMultiplexer` (`AbortOnConnectFail = false`). When absent (e.g., Azure `F1 Free`), real-time auth falls back to time-limited ASP.NET Data Protection (`dp_*`) tickets persisted in SQL (`DataProtectionKeys`) and local bounded `Channel<NotificationDto>` delivery.
+   - **Storage Optionality:** When Cloudinary credentials are absent, uploaded photos are magic-byte verified (JPG/PNG/WebP, max 5 MB) and persisted in `StoredPhotos`.
+   - **Cold-Start SSR Resilience:** `serverFetch.ts` enforces a 15-second `AbortSignal.timeout` so Azure `F1` / SQL `AutoPause` cold starts degrade smoothly to client-side hydration rather than returning HTTP 500.
+
+5. **Backend ↔ Frontend Contract Sync (`openapi-typescript`):**
+   - `dotnet run --project backend/src/DevMeet.API/DevMeet.API.csproj -- --export-openapi openapi.v1.json` generates the OpenAPI contract offline without DB/Redis dependencies.
    - `npm run generate:api-types` in `frontend/` compiles `src/core/api/schema.d.ts` directly from the OpenAPI spec.
 
-4. **Security & Auditability:**
-   - Next.js BFF keeps Keycloak tokens in an AES-256-GCM encrypted `HttpOnly` cookie (`devmeet_session`) with CSRF origin checks, proxy route allowlisting, and Server Component RBAC guards.
-   - Photo uploads enforce 5 MB max size, allowed extensions/MIME types, and binary magic-byte header validation matching the extension (JPG/PNG/WebP).
+6. **Security & Dual Identity Providers:**
+   - Next.js BFF supports both **Keycloak 26.1** (AES-256-GCM encrypted `HttpOnly` cookie `devmeet_session` + PKCE) and **Clerk** (server-side `auth().getToken()`), enforcing CSRF origin checks, proxy route allowlisting, 10 MB payload caps, and Server Component RBAC guards.
    - `DevMeetMetrics` (`Meter("DevMeet")`) instruments ticket orders, activities, payments, notifications, and external dependency calls for Prometheus & Grafana.
 
 ---
 
-## 3. Hangfire Background Jobs (PostgreSQL Storage)
+## 3. Hangfire Background Jobs (PostgreSQL or SQL Server Storage)
 
-- **Storage & Dashboard:** Hangfire persists jobs in PostgreSQL (`hangfire` schema) with dashboard at `/hangfire` (open in Development, restricted to `Admin` role or Basic Auth in Production).
+- **Storage & Dashboard:** Hangfire persists jobs in the configured database (`hangfire` schema via `Hangfire.PostgreSql` or `Hangfire.SqlServer`) with dashboard at `/hangfire` (open in Development, restricted to `Admin` role or constant-time Basic Auth in Production).
 - **Queues:** `critical` → `default` → `maintenance`.
 - **Active Jobs:**
   1. `SendEmailJob` (`critical`, fire-and-forget, 3 retries): Ticket confirmation emails with `CheckInCode` & waitlist promotion emails via Resend (HTML-encoded).
   2. `ExpireStalePendingOrdersJob` (`default`, `*/15 * * * *`): Set-based `ExecuteUpdateAsync` expiring `Pending` ticket orders older than 35 minutes (releasing seats held past Stripe's 30m checkout window).
-  3. `SendUpcomingActivityRemindersJob` (`default`, `0 * * * *`): Batch-limited, concurrency-locked job that atomically claims activities (`ReminderSentAtUtc == null`) before sending 24-hour reminders.
+  3. `SendUpcomingActivityRemindersJob` (`default`, `0 * * * *`): Batch-limited, concurrency-locked (`[DisableConcurrentExecution]`) job that atomically claims activities (`ReminderSentAtUtc == null`) before sending 24-hour reminders.
   4. `CleanupPaymentRecordsJob` (`maintenance`, `0 */6 * * *`): Removes expired `IdempotencyRecords` and `ProcessedWebhookEvents` > 90 days.
   5. `CleanupOldNotificationsJob` (`maintenance`, `0 4 * * *`): Removes read `Notifications` > 60 days.
