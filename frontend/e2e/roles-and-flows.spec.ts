@@ -77,7 +77,7 @@ test.describe('DevMeet Role-Based & Responsive E2E Suite', () => {
     const guards = attachRuntimeGuards(page);
 
     await signIn(page, 'bob@test.com');
-    await expect(page.getByRole('button', { name: /Bob Smith/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Youssef Mansour/i })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Create Activity', exact: true })).toHaveCount(0);
     await expect(page.getByRole('banner').getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
 
@@ -95,13 +95,13 @@ test.describe('DevMeet Role-Based & Responsive E2E Suite', () => {
     await expect(page.getByRole('heading', { name: 'My Tickets' })).toBeVisible();
 
     await page.goto('/profiles/bob');
-    await expect(page.getByRole('heading', { name: 'Bob Smith', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Youssef Mansour', exact: true })).toBeVisible();
 
     await page.goto('/admin');
     await expect(page.getByText('Admin Access Required')).toBeVisible();
     await expect(page.getByText(/Forbidden: you do not have permission/i)).toHaveCount(0);
 
-    await signOut(page, 'Bob Smith');
+    await signOut(page, 'Youssef Mansour');
 
     expect(guards.pageErrors).toEqual([]);
     expect(guards.serverErrors).toEqual([]);
@@ -114,7 +114,7 @@ test.describe('DevMeet Role-Based & Responsive E2E Suite', () => {
     const guards = attachRuntimeGuards(page);
 
     await signIn(page, 'sara@test.com');
-    await expect(page.getByRole('button', { name: /Sara Hassan/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Salma Abdelrahman/i })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Create Activity', exact: true })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
 
@@ -146,14 +146,14 @@ test.describe('DevMeet Role-Based & Responsive E2E Suite', () => {
     await page.goto('/admin');
     await expect(page.getByText('Admin Access Required')).toBeVisible();
 
-    await signOut(page, 'Sara Hassan');
+    await signOut(page, 'Salma Abdelrahman');
 
     await signIn(page, 'omar@test.com');
-    await expect(page.getByRole('button', { name: /Omar Khaled/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Omar El-Shazly/i })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Create Activity', exact: true })).toBeVisible();
     await page.goto('/activities/act-react-alex');
     await expect(page.getByRole('link', { name: 'Manage Event' })).toBeVisible();
-    await signOut(page, 'Omar Khaled');
+    await signOut(page, 'Omar El-Shazly');
 
     expect(guards.pageErrors).toEqual([]);
     expect(guards.serverErrors).toEqual([]);
@@ -166,7 +166,7 @@ test.describe('DevMeet Role-Based & Responsive E2E Suite', () => {
     const guards = attachRuntimeGuards(page);
 
     await signIn(page, 'admin@test.com');
-    await expect(page.getByRole('button', { name: /Admin User/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Karim El-Sayed/i })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Create Activity', exact: true })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Admin', exact: true })).toBeVisible();
 

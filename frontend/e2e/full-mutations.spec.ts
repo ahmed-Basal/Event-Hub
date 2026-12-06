@@ -162,7 +162,7 @@ test.describe('DevMeet Full Mutations & Live Integrations E2E Suite', () => {
 
     // Follow / Unfollow Sara
     await page.goto('/profiles/sara');
-    await expect(page.getByRole('heading', { name: 'Sara Hassan', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Salma Abdelrahman', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Follow', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Unfollow', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Unfollow', exact: true }).click();

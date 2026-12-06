@@ -21,32 +21,32 @@ public static class DbSeeder
                     id: SeedConstants.Users.AdminId,
                     userName: "admin",
                     email: "admin@test.com",
-                    displayName: "Admin User",
-                    bio: "DevMeet platform administrator.",
+                    displayName: "Karim El-Sayed",
+                    bio: "Principal Backend Engineer & DevMeet Egypt Lead.",
                     picture: null,
                     roles: [AppRoles.Admin, AppRoles.Organizer, AppRoles.User]),
                 AppUser.Create(
                     id: SeedConstants.Users.SaraId,
                     userName: "sara",
                     email: "sara@test.com",
-                    displayName: "Sara Hassan",
-                    bio: "Cloud & .NET community organizer in Cairo.",
+                    displayName: "Salma Abdelrahman",
+                    bio: "Cloud & .NET Community Lead in Cairo.",
                     picture: null,
                     roles: [AppRoles.Organizer, AppRoles.User]),
                 AppUser.Create(
                     id: SeedConstants.Users.OmarId,
                     userName: "omar",
                     email: "omar@test.com",
-                    displayName: "Omar Khaled",
-                    bio: "Frontend architect & React Alexandria lead.",
+                    displayName: "Omar El-Shazly",
+                    bio: "Frontend Architect & React Alexandria Lead.",
                     picture: null,
                     roles: [AppRoles.Organizer, AppRoles.User]),
                 AppUser.Create(
                     id: SeedConstants.Users.BobId,
                     userName: "bob",
                     email: "bob@test.com",
-                    displayName: "Bob Smith",
-                    bio: "Full-stack developer exploring AI & distributed systems.",
+                    displayName: "Youssef Mansour",
+                    bio: "Full-Stack Software Engineer in Maadi, Cairo.",
                     picture: null,
                     roles: [AppRoles.User])
             };
@@ -54,6 +54,33 @@ public static class DbSeeder
             db.Users.AddRange(users);
             await db.SaveChangesAsync(ct);
             logger.LogInformation("Seeded {Count} users.", users.Length);
+        }
+        else
+        {
+            var upgrades = new (string Id, string LegacyName, string NewName, string NewBio)[]
+            {
+                (SeedConstants.Users.AdminId, "Admin User", "Karim El-Sayed", "Principal Backend Engineer & DevMeet Egypt Lead."),
+                (SeedConstants.Users.SaraId, "Sara Hassan", "Salma Abdelrahman", "Cloud & .NET Community Lead in Cairo."),
+                (SeedConstants.Users.OmarId, "Omar Khaled", "Omar El-Shazly", "Frontend Architect & React Alexandria Lead."),
+                (SeedConstants.Users.BobId, "Bob Smith", "Youssef Mansour", "Full-Stack Software Engineer in Maadi, Cairo."),
+            };
+            var seedIds = upgrades.Select(u => u.Id).ToArray();
+            var existingSeedUsers = await db.Users.Where(u => seedIds.Contains(u.Id)).ToListAsync(ct);
+            var changed = false;
+            foreach (var u in existingSeedUsers)
+            {
+                var match = upgrades.FirstOrDefault(x => x.Id == u.Id);
+                if (match.Id is not null && string.Equals(u.DisplayName, match.LegacyName, StringComparison.Ordinal))
+                {
+                    u.UpdateProfile(match.NewName, match.NewBio);
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                await db.SaveChangesAsync(ct);
+                logger.LogInformation("Upgraded legacy seeded user display names to localized Egyptian names.");
+            }
         }
 
         if (!await db.UserFollowings.AnyAsync(ct))
@@ -236,14 +263,14 @@ public static class DbSeeder
                 Notification.Create(
                     recipientId: SeedConstants.Users.SaraId,
                     type: NotificationType.ActivityJoined,
-                    message: "Bob Smith joined '.NET 11 & Vertical Slices Cairo'.",
+                    message: "Youssef Mansour joined '.NET 11 & Vertical Slices Cairo'.",
                     actorId: SeedConstants.Users.BobId,
                     targetUrl: $"/activities/{SeedConstants.Activities.DotNetCairoId}",
                     id: "notif-seed-002"),
                 Notification.Create(
                     recipientId: SeedConstants.Users.OmarId,
                     type: NotificationType.NewFollower,
-                    message: "Bob Smith started following you.",
+                    message: "Youssef Mansour started following you.",
                     actorId: SeedConstants.Users.BobId,
                     targetUrl: "/profiles/bob",
                     id: "notif-seed-003"));

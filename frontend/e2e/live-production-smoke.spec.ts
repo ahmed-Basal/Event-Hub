@@ -79,7 +79,7 @@ test.describe('Live Production End-to-End Smoke Suite', () => {
 
     // 4. Profile page & Following tab
     await page.goto('/profiles/bob');
-    await expect(page.getByRole('heading', { name: 'Bob Smith', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Youssef Mansour', exact: true })).toBeVisible();
     await page.getByRole('tab', { name: /Following/i }).click();
     await expect(page.getByText('Sara')).toBeVisible();
 

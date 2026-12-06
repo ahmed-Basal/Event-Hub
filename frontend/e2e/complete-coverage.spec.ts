@@ -87,7 +87,7 @@ test.describe('DevMeet Complete Function & Role Coverage E2E Suite', () => {
     const guards = attachRuntimeGuards(page);
 
     await page.goto('/profiles/sara');
-    await expect(page.getByRole('heading', { name: 'Sara Hassan', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Salma Abdelrahman', exact: true })).toBeVisible();
 
     await page.getByRole('tab', { name: 'Photos' }).click();
     await page.getByRole('tab', { name: 'Events' }).click();
@@ -116,7 +116,7 @@ test.describe('DevMeet Complete Function & Role Coverage E2E Suite', () => {
     await signIn(page, 'admin@test.com');
 
     // Verify Admin dropdown menu links
-    await page.getByRole('button', { name: /Admin User/i }).click();
+    await page.getByRole('button', { name: /Karim El-Sayed/i }).click();
     await expect(page.getByRole('menuitem', { name: 'My Profile' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Create Activity' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Admin Roles' })).toBeVisible();
@@ -164,7 +164,7 @@ test.describe('DevMeet Complete Function & Role Coverage E2E Suite', () => {
     await expect(page.getByRole('link', { name: 'Manage Event' })).toHaveCount(0);
 
     // Logout Bob -> sign in Sara (Organizer)
-    await page.getByRole('button', { name: /Bob Smith/i }).click();
+    await page.getByRole('button', { name: /Youssef Mansour/i }).click();
     await page.getByRole('menuitem', { name: 'Logout' }).click();
     await expect(page).toHaveURL(/\/login/);
 

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { ClerkProvider } from '@clerk/nextjs';
+import { devMeetClerkAppearance } from '@/theme/clerkAppearance';
 import './globals.css';
 import AppProviders from '@/core/providers/AppProviders';
 import AppShell from '@/layout/AppShell';
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
     template: '%s | DevMeet',
   },
   description:
-    'Discover tech meetups, connect with developers, chat live via SignalR, and get instant SSE notifications.',
+    'Discover tech meetups, workshops, and developer conferences across Egypt with live event chat and instant notifications.',
 };
 
 export default function RootLayout({
@@ -34,7 +35,7 @@ export default function RootLayout({
 
   return (
     <html lang="en" className={inter.variable}>
-      <body>{hasClerk ? <ClerkProvider>{content}</ClerkProvider> : content}</body>
+      <body>{hasClerk ? <ClerkProvider appearance={devMeetClerkAppearance}>{content}</ClerkProvider> : content}</body>
     </html>
   );
 }
