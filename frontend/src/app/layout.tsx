@@ -35,7 +35,21 @@ export default function RootLayout({
 
   return (
     <html lang="en" className={inter.variable}>
-      <body>{hasClerk ? <ClerkProvider appearance={devMeetClerkAppearance}>{content}</ClerkProvider> : content}</body>
+      <body>
+        {hasClerk ? (
+          <ClerkProvider
+            appearance={devMeetClerkAppearance}
+            localization={{
+              signIn: { start: { title: 'Sign in to DevMeet Egypt' } },
+              signUp: { start: { title: 'Create your DevMeet account' } },
+            }}
+          >
+            {content}
+          </ClerkProvider>
+        ) : (
+          content
+        )}
+      </body>
     </html>
   );
 }
