@@ -20,6 +20,7 @@
 <p align="center">
   <a href="https://devmeet-egypt-web.azurewebsites.net"><img src="https://img.shields.io/badge/Live_Web-Azure_($0%2Fmo)-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Live Web App on Azure ($0/mo)" /></a>
   <a href="https://devmeet-egypt-mobile.azurewebsites.net"><img src="https://img.shields.io/badge/Live_Mobile-Expo_Web_($0%2Fmo)-0EA5E9?style=for-the-badge&logo=expo&logoColor=white" alt="Live Mobile Preview on Azure ($0/mo)" /></a>
+  <a href="https://github.com/ahmed-Basal/Event-Hub/releases/download/v1.0.0/devmeet-egypt-android.apk"><img src="https://img.shields.io/badge/Download_APK-Android_v1.0.0-3DDC84?style=for-the-badge&logo=android&logoColor=black" alt="Download Android APK v1.0.0" /></a>
   <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-11.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 11" /></a>
   <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-15.5-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js 15" /></a>
   <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19.1-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" /></a>
@@ -53,6 +54,7 @@ DevMeet Egypt is deployed live on **Microsoft Azure** using a **$0/month** cost-
 | :--- | :--- | :--- |
 | **Web App (Next.js 15 SSR + BFF)** | https://devmeet-egypt-web.azurewebsites.net | Azure App Service Linux (`NODE\|22-lts`, **F1 Free**, Spain Central) |
 | **Mobile App (Expo Web Preview)** | https://devmeet-egypt-mobile.azurewebsites.net | Azure App Service Linux (`NODE\|22-lts`, **F1 Free**, Spain Central — React Native + Expo Router) |
+| **Android Native App (`.apk`)** | [Download `devmeet-egypt-android.apk` (v1.0.0)](https://github.com/ahmed-Basal/Event-Hub/releases/download/v1.0.0/devmeet-egypt-android.apk) | Signed Android Release APK (`arm64-v8a` + `armeabi-v7a`, built via GitHub Actions CI/CD) |
 | **Backend API (.NET 11 + Hangfire)** | https://devmeet-egypt-api.azurewebsites.net/health/ready | Azure App Service Linux (`dotnet\|11`, **F1 Free**, Central India) |
 | **Database** | `devmeet-sql-in26` / `devmeetdb` | Azure SQL Serverless **Free Offer** (`GP_S_Gen5`, AutoPause + Local backup) |
 
