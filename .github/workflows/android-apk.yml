@@ -1,0 +1,143 @@
+name: Build & Release Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release tag for the APK'
+        required: false
+        default: 'v1.0.0'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-apk:
+    name: Build Signed Android APK (Expo + Gradle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      EXPO_PUBLIC_API_URL: https://devmeet-egypt-api.azurewebsites.net/api
+      EXPO_PUBLIC_HUB_URL: https://devmeet-egypt-api.azurewebsites.net/comments
+      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_c2VsZWN0ZWQtZ2VsZGluZy04OTgyLmNsZXJrLmFjY291bnRzLmRldiQ
+      CI: '1'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (v22)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('mobile/package-lock.json', 'mobile/app.config.ts') }}
+          restore-keys: |
+            gradle-android-
+
+      - name: Install Mobile Dependencies
+        working-directory: mobile
+        run: npm ci --legacy-peer-deps
+
+      - name: Run TypeScript & Jest Sanity Checks
+        working-directory: mobile
+        run: |
+          npx tsc --noEmit
+          npm test -- --watchAll=false
+
+      - name: Expo Prebuild (Android)
+        working-directory: mobile
+        run: npx expo prebuild --platform android --clean --non-interactive
+
+      - name: Optimize Gradle Memory & Target Phone Architectures
+        working-directory: mobile/android
+        run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m/' gradle.properties
+          if grep -q '^reactNativeArchitectures=' gradle.properties; then
+            sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=arm64-v8a,armeabi-v7a/' gradle.properties
+          else
+            echo 'reactNativeArchitectures=arm64-v8a,armeabi-v7a' >> gradle.properties
+          fi
+          chmod +x gradlew
+
+      - name: Build Android Release APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare Release APK Artifact
+        working-directory: mobile
+        run: |
+          mkdir -p release-out
+          cp android/app/build/outputs/apk/release/app-release.apk release-out/devmeet-egypt-android.apk
+          ls -lh release-out/devmeet-egypt-android.apk
+
+      - name: Upload APK Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: devmeet-egypt-android-apk
+          path: mobile/release-out/devmeet-egypt-android.apk
+          retention-days: 90
+
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
+        run: |
+          RELEASE_TAG="${TAG:-v1.0.0}"
+          if [[ "$RELEASE_TAG" == "main" || -z "$RELEASE_TAG" ]]; then
+            RELEASE_TAG="v1.0.0"
+          fi
+
+          NOTES=$(cat <<'EOF'
+          ## DevMeet Egypt Mobile App (Android APK)
+
+          Installable Android release build connected live to the Azure production backend (`https://devmeet-egypt-api.azurewebsites.net`).
+
+          ### Live Demo Accounts (Password: `DevMeetEgypt@2026!`)
+          - **Admin:** `admin.demo@devmeet-egypt.com` (`demo_admin`)
+          - **Organizer:** `organizer.demo@devmeet-egypt.com` (`demo_organizer`)
+          - **Moderator:** `moderator.demo@devmeet-egypt.com` (`demo_moderator`)
+          - **Attendee (User):** `user.demo@devmeet-egypt.com` (`demo_user`)
+
+          > Tip: The mobile Sign-In screen also includes **1-Tap Demo Role Fill** buttons for instant testing.
+
+          ### Live Links
+          - **Mobile Web Preview:** https://devmeet-egypt-mobile.azurewebsites.net
+          - **Web App (Next.js 15):** https://devmeet-egypt-web.azurewebsites.net
+          - **API Health:** https://devmeet-egypt-api.azurewebsites.net/health/ready
+          EOF
+          )
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" mobile/release-out/devmeet-egypt-android.apk --clobber
+            gh release edit "$RELEASE_TAG" --notes "$NOTES"
+          else
+            gh release create "$RELEASE_TAG" mobile/release-out/devmeet-egypt-android.apk \
+              --title "DevMeet Egypt Mobile $RELEASE_TAG (Android APK)" \
+              --notes "$NOTES"
+          fi

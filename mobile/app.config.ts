@@ -5,6 +5,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'DevMeet Egypt',
   slug: 'devmeet-egypt',
   version: '1.0.0',
+  icon: './assets/icon.png',
   orientation: 'portrait',
   scheme: 'devmeet',
   userInterfaceStyle: 'dark',
@@ -23,6 +24,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'eg.devmeet.app',
     adaptiveIcon: {
+      foregroundImage: './assets/icon.png',
       backgroundColor: '#0A0E1A',
     },
     permissions: [
