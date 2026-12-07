@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { LocateFixed, MapPin, Navigation, X } from 'lucide-react-native';
 import { format } from 'date-fns';
 import { NeonButton } from '@/components/common/NeonButton';
+import { LeafletMapView } from '@/components/map/LeafletMapView';
 import { useGetActivitiesQuery } from '@/store/api/endpoints/activitiesApi';
 import type { ActivityDto } from '@/store/api/types';
 import { colors } from '@/theme/tokens';
@@ -69,7 +69,12 @@ function buildLeafletHtml(activities: ActivityDto[], userCoords: { lat: number; 
         icon: L.divIcon({ className: 'neon-pin', iconSize: [16, 16] })
       }).addTo(map);
       marker.on('click', function() {
-        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'select', id: m.id }));
+        var payload = JSON.stringify({ type: 'select', id: m.id });
+        if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+          window.ReactNativeWebView.postMessage(payload);
+        } else if (window.parent && window.parent !== window) {
+          window.parent.postMessage(payload, '*');
+        }
       });
     });
   </script>
@@ -110,17 +115,6 @@ export default function MapScreen() {
       // ignore location errors on simulators without GPS
     } finally {
       setLocating(false);
-    }
-  };
-
-  const handleWebViewMessage = (event: WebViewMessageEvent) => {
-    try {
-      const parsed = JSON.parse(event.nativeEvent.data) as { type?: string; id?: string };
-      if (parsed.type === 'select' && parsed.id) {
-        setSelectedId(parsed.id);
-      }
-    } catch {
-      // ignore malformed messages
     }
   };
 
@@ -182,12 +176,7 @@ export default function MapScreen() {
       </ScrollView>
 
       <View className="flex-1 overflow-hidden">
-        <WebView
-          originWhitelist={['*']}
-          source={{ html: mapHtml }}
-          onMessage={handleWebViewMessage}
-          style={{ flex: 1, backgroundColor: colors.bg }}
-        />
+        <LeafletMapView html={mapHtml} onSelectActivity={setSelectedId} />
 
         {selectedActivity ? (
           <View className="absolute bottom-4 left-4 right-4 rounded-2xl border border-white/15 bg-surface p-4 shadow-lg">

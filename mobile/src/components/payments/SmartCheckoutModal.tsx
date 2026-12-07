@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Alert, Modal, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useStripe } from '@stripe/stripe-react-native';
 import * as Haptics from 'expo-haptics';
 import { CheckCircle2, CreditCard, ShieldCheck, X } from 'lucide-react-native';
 import { NeonButton } from '@/components/common/NeonButton';
+import { useStripeBridge } from '@/components/payments/useStripeBridge';
 import {
   useCreateMobilePaymentIntentMutation,
   useSandboxCompleteOrderMutation,
@@ -28,7 +28,7 @@ function generateIdempotencyKey(activityId: string): string {
 export function SmartCheckoutModal({ visible, activity, onClose }: SmartCheckoutModalProps) {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { initPaymentSheet, presentPaymentSheet } = useStripe();
+  const { initPaymentSheet, presentPaymentSheet } = useStripeBridge();
   const [createIntent, { isLoading: isCreating }] = useCreateMobilePaymentIntentMutation();
   const [sandboxComplete, { isLoading: isCompleting }] = useSandboxCompleteOrderMutation();
 

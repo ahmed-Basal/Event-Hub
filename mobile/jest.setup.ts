@@ -34,6 +34,15 @@ jest.mock(
     )
 );
 
+jest.mock('@shopify/flash-list', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { FlatList } = require('react-native');
+  return {
+    __esModule: true,
+    FlashList: FlatList,
+  };
+});
+
 jest.mock('react-native-reanimated', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { View } = require('react-native');

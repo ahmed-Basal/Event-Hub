@@ -133,11 +133,16 @@ export function EventForm({
 
       const token = await getAuthToken();
       const formData = new FormData();
-      formData.append('File', {
-        uri: compressed.uri,
-        name: `cover-${Date.now()}.jpg`,
-        type: 'image/jpeg',
-      } as unknown as Blob);
+      if (Platform.OS === 'web') {
+        const blob = await fetch(compressed.uri).then((r) => r.blob());
+        formData.append('File', blob, `cover-${Date.now()}.jpg`);
+      } else {
+        formData.append('File', {
+          uri: compressed.uri,
+          name: `cover-${Date.now()}.jpg`,
+          type: 'image/jpeg',
+        } as unknown as Blob);
+      }
 
       const uploadResp = await fetch(`${API_BASE_URL}/activities/upload-cover`, {
         method: 'POST',

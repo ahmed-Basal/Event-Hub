@@ -18,7 +18,8 @@
 </p>
 
 <p align="center">
-  <a href="https://devmeet-egypt-web.azurewebsites.net"><img src="https://img.shields.io/badge/Live_Demo-Azure_($0%2Fmo)-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Live Demo on Azure ($0/mo)" /></a>
+  <a href="https://devmeet-egypt-web.azurewebsites.net"><img src="https://img.shields.io/badge/Live_Web-Azure_($0%2Fmo)-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Live Web App on Azure ($0/mo)" /></a>
+  <a href="https://devmeet-egypt-mobile.azurewebsites.net"><img src="https://img.shields.io/badge/Live_Mobile-Expo_Web_($0%2Fmo)-0EA5E9?style=for-the-badge&logo=expo&logoColor=white" alt="Live Mobile Preview on Azure ($0/mo)" /></a>
   <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-11.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 11" /></a>
   <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-15.5-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js 15" /></a>
   <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19.1-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" /></a>
@@ -26,8 +27,8 @@
   <a href="https://redis.io/"><img src="https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis 7" /></a>
   <a href="https://clerk.com/"><img src="https://img.shields.io/badge/Auth-Keycloak_26_%2B_Clerk-6C47FF?style=for-the-badge&logo=clerk&logoColor=white" alt="Keycloak and Clerk Auth" /></a>
   <a href="https://expo.dev/"><img src="https://img.shields.io/badge/Mobile-React_Native_%2B_Expo-000020?style=for-the-badge&logo=expo&logoColor=white" alt="React Native + Expo" /></a>
-  <img src="https://img.shields.io/badge/Core_Tests-75_passing-2EAD33?style=for-the-badge&logo=xunit&logoColor=white" alt="75 Core Tests Passing" />
-  <img src="https://img.shields.io/badge/Mobile_Tests-21_passing-2EAD33?style=for-the-badge&logo=jest&logoColor=white" alt="21 Mobile Tests Passing" />
+  <img src="https://img.shields.io/badge/Core_Tests-90_passing-2EAD33?style=for-the-badge&logo=xunit&logoColor=white" alt="90 Core Tests Passing" />
+  <img src="https://img.shields.io/badge/Mobile_Tests-37_passing-2EAD33?style=for-the-badge&logo=jest&logoColor=white" alt="37 Mobile Tests Passing" />
   <img src="https://img.shields.io/badge/Playwright_E2E-15_tests-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright E2E 15 tests" />
   <a href="https://github.com/ahmed-Basal/Event-Hub/commits"><img src="https://img.shields.io/github/last-commit/ahmed-Basal/Event-Hub?style=for-the-badge" alt="Last commit" /></a>
 </p>
@@ -51,8 +52,21 @@ DevMeet Egypt is deployed live on **Microsoft Azure** using a **$0/month** cost-
 | Service | Live URL | Runtime & Tier |
 | :--- | :--- | :--- |
 | **Web App (Next.js 15 SSR + BFF)** | https://devmeet-egypt-web.azurewebsites.net | Azure App Service Linux (`NODE\|22-lts`, **F1 Free**, Spain Central) |
+| **Mobile App (Expo Web Preview)** | https://devmeet-egypt-mobile.azurewebsites.net | Azure App Service Linux (`NODE\|22-lts`, **F1 Free**, Spain Central — React Native + Expo Router) |
 | **Backend API (.NET 11 + Hangfire)** | https://devmeet-egypt-api.azurewebsites.net/health/ready | Azure App Service Linux (`dotnet\|11`, **F1 Free**, Central India) |
 | **Database** | `devmeet-sql-in26` / `devmeetdb` | Azure SQL Serverless **Free Offer** (`GP_S_Gen5`, AutoPause + Local backup) |
+
+### Live Demo Accounts (All Roles — Web & Mobile)
+
+Use any of these pre-provisioned Clerk demo accounts on both the **Web App** and **Mobile App** (the Mobile sign-in screen also includes **1-tap Demo Role Fill** buttons). All 4 live demo accounts share the password: **`DevMeetEgypt@2026!`**
+
+| Role | Email | Username | Password | Permissions & Flows to Test |
+| :--- | :--- | :--- | :--- | :--- |
+| **Admin** | `admin.demo@devmeet-egypt.com` | `demo_admin` | `DevMeetEgypt@2026!` | Full Admin Command Center, KPIs, Biometric Refunds, RBAC Role Manager (owner-protected), Event Cancel/Delete, Audit Logs, Email Test |
+| **Organizer** | `organizer.demo@devmeet-egypt.com` | `demo_organizer` | `DevMeetEgypt@2026!` | Organizer Studio, Create/Edit Meetups (6 Egyptian Tech Hub Presets), Cover Upload, Pro QR Door Scanner & Offline Check-In Queue |
+| **Moderator** | `moderator.demo@devmeet-egypt.com` | `demo_moderator` | `DevMeetEgypt@2026!` | Community Moderator workspace & badge, Live Q&A threads, Attendee RSVP & QR Tickets (strictly blocked from Admin & Organizer studio) |
+| **Attendee (User)** | `user.demo@devmeet-egypt.com` | `demo_user` | `DevMeetEgypt@2026!` | Personalized Discover Feed, Dark Egypt Map, Free RSVP / FIFO Waitlist, Paid Sandbox Checkout (`DEVMEET-*`), Offline QR Wallet, Live Alerts |
+| **Guest** | *(no login required)* | — | — | Browse Discover feed, Egypt Meetup Map, event details, and Sign-In prompts (zero 401 noise; write & privileged routes cleanly gated) |
 
 > **Cold-Start Note:** Because this demo runs strictly at **$0/month** (`alwaysOn: false` on `F1 Free` + `AutoPause` after 60 minutes of SQL inactivity), the very first request after an idle period may take **20–40 seconds** while the App Service and Azure SQL resume. Subsequent requests respond immediately. Paid events in the live demo use the built-in **Sandbox Demo Checkout** (generating real `DEVMEET-*` check-in codes without charging real cards).
 
@@ -154,9 +168,11 @@ DevMeet Egypt is engineered to deploy on **Azure for Students** (or any Azure fr
 
 ```mermaid
 flowchart LR
-    U[Browser / Client] -->|HTTPS| WEB["Azure App Service (Linux F1 Free)<br/>devmeet-egypt-web · Spain Central<br/>Next.js 15 Standalone + BFF"]
-    U -.->|Auth UI| CLK["Clerk Auth<br/>Dark Branded Sign-In/Up"]
+    U[Browser / Mobile] -->|HTTPS| WEB["Azure App Service (Linux F1 Free)<br/>devmeet-egypt-web · Spain Central<br/>Next.js 15 Standalone + BFF"]
+    U -->|HTTPS| MOB["Azure App Service (Linux F1 Free)<br/>devmeet-egypt-mobile · Spain Central<br/>Expo Router Web Preview + Native App"]
+    U -.->|Auth UI| CLK["Clerk Auth<br/>4 Live Demo Roles"]
     WEB -->|Bearer JWT / Internal API| API["Azure App Service (Linux F1 Free)<br/>devmeet-egypt-api · Central India<br/>.NET 11 VSA + Hangfire"]
+    MOB -->|Bearer JWT + SignalR| API
     API -->|sp_getapplock + EF Core| SQL[("Azure SQL Serverless Free Offer<br/>devmeet-sql-in26 / devmeetdb<br/>AutoPause 60m · Local Backup")]
     API -.->|Optional| EXT["Stripe / Brevo / Cloudinary"]
 ```
@@ -517,11 +533,14 @@ DevMeet Egypt includes a full-featured **Android & iOS** mobile application buil
 ## Testing & Verification
 
 ```bash
-# Backend unit, concurrency, security, reliability, mobile & architecture fitness tests (75 tests)
+# Backend unit, concurrency, security, reliability, demo-role, mobile & architecture fitness tests (90 tests)
 dotnet test backend/tests/Core.Tests/Core.Tests.csproj --configuration Release
 
-# Mobile TypeScript check & Jest/RNTL test suite (6 suites, 21 tests)
+# Mobile TypeScript check, 5-role Jest/RNTL test matrix (7 suites, 37 tests) & Web export
 cd mobile && npx tsc --noEmit && npm test -- --watchAll=false
+
+# Build an installable Android APK via Expo EAS (requires free Expo account)
+cd mobile && npx eas-cli build -p android --profile preview
 
 # Frontend TypeScript check, ESLint & production build
 cd frontend && npx tsc --noEmit && npm run lint && npm run build

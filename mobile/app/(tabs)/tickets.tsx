@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, RefreshControl, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, RefreshControl, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import QRCode from 'react-native-qrcode-svg';
@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@clerk/clerk-expo';
 import { Maximize2, QrCode, Sun, Ticket, X } from 'lucide-react-native';
 import { format } from 'date-fns';
+import { NeonButton } from '@/components/common/NeonButton';
 import { useGetCurrentUserQuery } from '@/store/api/endpoints/identityApi';
 import { useGetMyOrdersQuery } from '@/store/api/endpoints/paymentsApi';
 import type { TicketOrderDto } from '@/store/api/types';
@@ -31,6 +32,7 @@ export default function TicketsScreen() {
 
   // Automatically boost screen brightness when displaying a QR pass at the venue door
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     let mounted = true;
     if (activeTicket) {
       (async () => {
@@ -134,9 +136,17 @@ export default function TicketsScreen() {
           <View className="items-center px-6 py-16">
             <Ticket size={32} color={colors.textDim} />
             <Text className="mt-3 text-base font-semibold text-white">No tickets yet</Text>
-            <Text className="mt-1 text-center text-xs text-muted">
-              Your paid &amp; free meetup QR passes will appear here offline.
+            <Text className="mb-5 mt-1 text-center text-xs text-muted">
+              {isSignedIn
+                ? 'Your paid & free meetup QR passes will appear here offline.'
+                : 'Sign in to access your QR ticket wallet offline at the venue door.'}
             </Text>
+            {!isSignedIn ? (
+              <NeonButton
+                title="Sign In to View Tickets"
+                onPress={() => router.push('/(auth)/sign-in')}
+              />
+            ) : null}
           </View>
         }
       />

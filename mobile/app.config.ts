@@ -68,4 +68,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   experiments: {
     typedRoutes: true,
   },
+  web: {
+    bundler: 'metro',
+    output: 'single',
+    backgroundColor: '#0A0E1A',
+  },
 });

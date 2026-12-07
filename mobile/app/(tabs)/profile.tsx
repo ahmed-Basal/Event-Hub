@@ -2,11 +2,13 @@ import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
-import { ShieldCheck } from 'lucide-react-native';
+import { Shield, ShieldCheck } from 'lucide-react-native';
 import { NeonButton } from '@/components/common/NeonButton';
+import { baseApi } from '@/store/api/baseApi';
 import { useGetCurrentUserQuery } from '@/store/api/endpoints/identityApi';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { resetOnboarding } from '@/store/slices/preferencesSlice';
+import { clearCachedOrders } from '@/store/slices/ticketsCacheSlice';
 import { colors } from '@/theme/tokens';
 
 export default function ProfileScreen() {
@@ -16,10 +18,17 @@ export default function ProfileScreen() {
   const { data: userResp } = useGetCurrentUserQuery(undefined, { skip: !isSignedIn });
   const { favoriteTracks, preferredCity } = useAppSelector((s) => s.preferences);
 
-  const user = userResp?.data;
+  const user = isSignedIn ? userResp?.data : undefined;
   const roles = user?.roles ?? [];
   const isOrganizerOrAdmin = roles.includes('Organizer') || roles.includes('Admin');
+  const isModerator = roles.includes('Moderator');
   const isAdmin = roles.includes('Admin');
+
+  const handleSignOut = async () => {
+    await signOut();
+    dispatch(clearCachedOrders());
+    dispatch(baseApi.util.resetApiState());
+  };
 
   return (
     <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ padding: 20 }}>
@@ -59,6 +68,23 @@ export default function ProfileScreen() {
         />
       </View>
 
+      {isModerator ? (
+        <View className="mb-5 rounded-2xl border border-warning/30 bg-surface p-4">
+          <View className="mb-2 flex-row items-center gap-2">
+            <Shield size={18} color={colors.warning} />
+            <Text className="text-sm font-bold text-white">Community Moderator</Text>
+          </View>
+          <Text className="mb-3 text-xs text-muted">
+            Verified community steward badge active. Monitor Live Q&amp;A threads across Cairo &amp; Alexandria meetups.
+          </Text>
+          <NeonButton
+            title="Browse Live Q&A Meetups"
+            variant="secondary"
+            onPress={() => router.push('/(tabs)')}
+          />
+        </View>
+      ) : null}
+
       {isOrganizerOrAdmin ? (
         <View className="mb-5 rounded-2xl border border-accent/30 bg-surface p-4">
           <View className="mb-2 flex-row items-center gap-2">
@@ -92,7 +118,7 @@ export default function ProfileScreen() {
       ) : null}
 
       {isSignedIn ? (
-        <NeonButton title="Sign Out" variant="danger" onPress={() => void signOut()} />
+        <NeonButton title="Sign Out" variant="danger" onPress={() => void handleSignOut()} />
       ) : (
         <NeonButton title="Sign In with Clerk" onPress={() => router.push('/(auth)/sign-in')} />
       )}

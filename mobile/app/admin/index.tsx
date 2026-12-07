@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useAuth } from '@clerk/clerk-expo';
 import * as Haptics from 'expo-haptics';
 import {
   Activity,
@@ -49,8 +50,11 @@ export default function AdminCommandCenterScreen() {
   const [roleDrafts, setRoleDrafts] = useState<Record<string, string[]>>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const { data: meResp, isLoading: isMeLoading } = useGetCurrentUserQuery();
-  const isAdmin = meResp?.data?.roles?.includes('Admin') ?? false;
+  const { isSignedIn } = useAuth();
+  const { data: meResp, isLoading: isMeLoading } = useGetCurrentUserQuery(undefined, {
+    skip: !isSignedIn,
+  });
+  const isAdmin = Boolean(isSignedIn && meResp?.data?.roles?.includes('Admin'));
   const currentUsername = meResp?.data?.username?.toLowerCase() ?? '';
 
   const {

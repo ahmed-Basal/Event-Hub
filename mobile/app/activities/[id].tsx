@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -92,9 +93,24 @@ export default function ActivityDetailScreen() {
     activity.attendees.length >= activity.maxCapacity;
 
   const handleShare = async () => {
+    const shareText = `${activity.title} — ${activity.venue}, ${activity.city}\nhttps://devmeet-egypt-web.azurewebsites.net/activities/${activity.slug || activity.id}`;
+    if (Platform.OS === 'web') {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(shareText);
+          Alert.alert('Link Copied', 'Meetup details copied to your clipboard.');
+          return;
+        }
+      } catch {
+        // fall through to alert
+      }
+      Alert.alert(activity.title, shareText);
+      return;
+    }
+
     await Share.share({
       title: activity.title,
-      message: `${activity.title} — ${activity.venue}, ${activity.city}\ndevmeet://activities/${activity.slug || activity.id}`,
+      message: shareText,
     });
   };
 

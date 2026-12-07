@@ -58,6 +58,18 @@ public sealed class UpdateUserRolesEndpoint(
             return;
         }
 
+        if (SeedConstants.DemoAccounts.IsProtectedOwner(user.Email) &&
+            !req.Roles.Any(r => string.Equals(r, AppRoles.Admin, StringComparison.OrdinalIgnoreCase)))
+        {
+            await Send.ResponseAsync(
+                ApiResponse<List<string>>.Fail(
+                    HttpStatusCode.Forbidden,
+                    "Protected platform owner account cannot have its Admin role removed."),
+                403,
+                ct);
+            return;
+        }
+
         var previousRoles = user.Roles.ToList();
         user.SetRoles(req.Roles);
         auditLogger.Stage(

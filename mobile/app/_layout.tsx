@@ -1,12 +1,12 @@
 import '../global.css';
 import React, { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { ClerkProvider } from '@clerk/clerk-expo';
-import { StripeProvider } from '@stripe/stripe-react-native';
+import { StripeProviderBridge } from '@/components/payments/StripeProviderBridge';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -74,9 +74,12 @@ export default function RootLayout() {
       <ErrorBoundary>
         <Provider store={store}>
           <PersistGate loading={null} persistor={persistor}>
-            <StripeProvider publishableKey={stripePublishableKey || 'pk_test_sandbox_placeholder'}>
+            <StripeProviderBridge publishableKey={stripePublishableKey || 'pk_test_sandbox_placeholder'}>
               {clerkPublishableKey ? (
-                <ClerkProvider publishableKey={clerkPublishableKey} tokenCache={tokenCache}>
+                <ClerkProvider
+                  publishableKey={clerkPublishableKey}
+                  tokenCache={Platform.OS === 'web' ? undefined : tokenCache}
+                >
                   <ClerkAuthBridge />
                   <AppShell />
                 </ClerkProvider>
@@ -90,7 +93,7 @@ export default function RootLayout() {
                   <AppShell />
                 </View>
               )}
-            </StripeProvider>
+            </StripeProviderBridge>
           </PersistGate>
         </Provider>
       </ErrorBoundary>

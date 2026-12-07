@@ -1,15 +1,20 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
+import { useAuth } from '@clerk/clerk-expo';
 import { Bell, Compass, MapPin, Ticket, User } from 'lucide-react-native';
 import { useGetNotificationsQuery } from '@/store/api/endpoints/notificationsApi';
 import { colors } from '@/theme/tokens';
 
 export default function TabsLayout() {
+  const { isSignedIn } = useAuth();
   const { data: notificationsResp } = useGetNotificationsQuery(undefined, {
+    skip: !isSignedIn,
     pollingInterval: 60_000,
   });
 
-  const unreadCount = (notificationsResp?.data ?? []).filter((n) => !n.isRead).length;
+  const unreadCount = isSignedIn
+    ? (notificationsResp?.data ?? []).filter((n) => !n.isRead).length
+    : 0;
 
   return (
     <Tabs

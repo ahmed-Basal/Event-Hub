@@ -47,7 +47,7 @@ export function ClerkAuthBridge() {
   }, [dispatch, isSignedIn, getToken]);
 
   useEffect(() => {
-    if (!isSignedIn || !isConnected) return;
+    if (!isSignedIn || !isConnected || Platform.OS === 'web') return;
 
     let cancelled = false;
     (async () => {

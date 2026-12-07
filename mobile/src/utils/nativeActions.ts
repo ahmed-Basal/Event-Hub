@@ -25,6 +25,19 @@ export async function addEventToNativeCalendar(params: {
   location: string;
   notes?: string;
 }): Promise<{ added: boolean; message: string }> {
+  if (Platform.OS === 'web') {
+    const endDate = new Date(params.startDate.getTime() + 2 * 60 * 60 * 1000);
+    const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const url =
+      `https://calendar.google.com/calendar/render?action=TEMPLATE` +
+      `&text=${encodeURIComponent(params.title)}` +
+      `&dates=${fmt(params.startDate)}/${fmt(endDate)}` +
+      `&location=${encodeURIComponent(params.location)}` +
+      `&details=${encodeURIComponent(params.notes ?? '')}`;
+    await Linking.openURL(url);
+    return { added: true, message: 'Opened Google Calendar event template.' };
+  }
+
   try {
     const { status } = await Calendar.requestCalendarPermissionsAsync();
     if (status !== 'granted') {

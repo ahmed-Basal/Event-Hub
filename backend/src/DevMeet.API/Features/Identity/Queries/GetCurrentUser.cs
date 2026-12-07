@@ -57,7 +57,11 @@ public sealed class GetCurrentUserEndpoint(
 
         if (user is null)
         {
-            user = AppUser.Create(userId, username, email, displayName, roles: roles);
+            var initialRoles = roles.Count > 0
+                ? roles
+                : SeedConstants.DemoAccounts.TryGetDefaultRoles(userId, email) ?? roles;
+
+            user = AppUser.Create(userId, username, email, displayName, roles: initialRoles);
             db.Users.Add(user);
             try
             {
@@ -76,7 +80,13 @@ public sealed class GetCurrentUserEndpoint(
         }
         else
         {
-            user.SyncFromKeycloak(username, email, displayName, roles.Count > 0 ? roles : null);
+            // Only overwrite persisted username/email/displayName when the JWT actually carries those claims,
+            // preventing synthetic fallback strings from clobbering seeded or Clerk-provisioned profiles.
+            user.SyncFromKeycloak(
+                currentUser.Username ?? string.Empty,
+                currentUser.Email ?? string.Empty,
+                currentUser.DisplayName,
+                roles.Count > 0 ? roles : null);
             await db.SaveChangesAsync(ct);
         }
 

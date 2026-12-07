@@ -1,8 +1,11 @@
 import React from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useAuth } from '@clerk/clerk-expo';
 import { FlashList } from '@shopify/flash-list';
 import { Bell, CheckCheck } from 'lucide-react-native';
 import { formatDistanceToNow } from 'date-fns';
+import { NeonButton } from '@/components/common/NeonButton';
 import {
   useGetNotificationsQuery,
   useMarkAllNotificationsReadMutation,
@@ -12,11 +15,32 @@ import type { NotificationDto } from '@/store/api/types';
 import { colors } from '@/theme/tokens';
 
 export default function AlertsScreen() {
-  const { data, isFetching, refetch } = useGetNotificationsQuery();
+  const router = useRouter();
+  const { isSignedIn } = useAuth();
+  const { data, isFetching, refetch } = useGetNotificationsQuery(undefined, {
+    skip: !isSignedIn,
+  });
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead] = useMarkAllNotificationsReadMutation();
 
-  const notifications = data?.data ?? [];
+  const notifications = isSignedIn ? (data?.data ?? []) : [];
+
+  if (!isSignedIn) {
+    return (
+      <View className="flex-1 items-center justify-center bg-bg px-6">
+        <Bell size={36} color={colors.textDim} />
+        <Text className="mt-3 text-lg font-bold text-white">Sign in for Live Alerts</Text>
+        <Text className="mb-6 mt-1 text-center text-xs text-muted">
+          Get instant notifications for FIFO waitlist promotions, RSVP confirmations, and event updates.
+        </Text>
+        <NeonButton
+          title="Sign In"
+          onPress={() => router.push('/(auth)/sign-in')}
+          className="w-full max-w-xs"
+        />
+      </View>
+    );
+  }
 
   const renderItem = ({ item }: { item: NotificationDto }) => (
     <Pressable

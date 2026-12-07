@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 
 export interface BiometricResult {
@@ -6,6 +7,16 @@ export interface BiometricResult {
 }
 
 export async function requireBiometricConfirmation(reason: string): Promise<BiometricResult> {
+  if (Platform.OS === 'web') {
+    const confirmed =
+      typeof window !== 'undefined' && typeof window.confirm === 'function'
+        ? window.confirm(`${reason}\n\nConfirm high-privilege Admin action?`)
+        : true;
+    return confirmed
+      ? { authenticated: true }
+      : { authenticated: false, reason: 'Confirmation cancelled.' };
+  }
+
   try {
     const hasHardware = await LocalAuthentication.hasHardwareAsync();
     const isEnrolled = await LocalAuthentication.isEnrolledAsync();

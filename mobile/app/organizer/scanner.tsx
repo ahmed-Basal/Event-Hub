@@ -1,26 +1,32 @@
 import React, { useRef, useState } from 'react';
 import {
   FlatList,
+  Platform,
   Pressable,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useAuth } from '@clerk/clerk-expo';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import {
   ArrowLeft,
+  Camera,
   CheckCircle2,
   Clock,
   Flashlight,
   FlashlightOff,
   RefreshCw,
+  ShieldAlert,
   Trash2,
   XCircle,
 } from 'lucide-react-native';
 import { NeonButton } from '@/components/common/NeonButton';
+import { NeonSkeleton } from '@/components/common/NeonSkeleton';
 import { API_BASE_URL, getAuthToken } from '@/store/api/baseApi';
+import { useGetCurrentUserQuery } from '@/store/api/endpoints/identityApi';
 import { useCheckInTicketMutation } from '@/store/api/endpoints/paymentsApi';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
@@ -40,8 +46,15 @@ interface ScanFeedback {
 export default function ProQrScannerScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
+  const { isSignedIn } = useAuth();
+  const { data: meResp, isLoading: isMeLoading } = useGetCurrentUserQuery(undefined, {
+    skip: !isSignedIn,
+  });
   const [permission, requestPermission] = useCameraPermissions();
   const [checkInTicket] = useCheckInTicketMutation();
+
+  const roles = meResp?.data?.roles ?? [];
+  const canScan = Boolean(isSignedIn && (roles.includes('Organizer') || roles.includes('Admin')));
 
   const isConnected = useAppSelector((s) => s.network.isConnected);
   const { queue, isSyncing } = useAppSelector((s) => s.offlineCheckIn);
@@ -128,22 +141,30 @@ export default function ProQrScannerScreen() {
     );
   };
 
-  if (!permission) {
-    return <View className="flex-1 bg-bg" />;
-  }
-
-  if (!permission.granted) {
+  if (isSignedIn && isMeLoading) {
     return (
-      <View className="flex-1 items-center justify-center bg-bg px-6">
-        <Text className="mb-2 text-xl font-bold text-white">Camera Permission Needed</Text>
-        <Text className="mb-6 text-center text-sm text-muted">
-          Enable camera access to scan attendee DEVMEET-* QR passes at the venue door.
-        </Text>
-        <NeonButton title="Grant Camera Permission" onPress={() => void requestPermission()} />
+      <View className="flex-1 bg-bg px-4 pt-6">
+        <NeonSkeleton className="mb-4 h-12 w-2/3 rounded-xl" />
+        <NeonSkeleton className="h-56 w-full rounded-3xl" />
       </View>
     );
   }
 
+  if (!canScan) {
+    return (
+      <View className="flex-1 items-center justify-center bg-bg px-6">
+        <ShieldAlert size={40} color={colors.danger} />
+        <Text className="mt-3 text-xl font-bold text-white">Organizer Access Required</Text>
+        <Text className="mb-6 mt-1 text-center text-sm text-muted">
+          The Pro QR Door Scanner requires the Organizer or Admin role.
+        </Text>
+        <NeonButton title="Go Back" variant="secondary" onPress={() => router.back()} />
+      </View>
+    );
+  }
+
+  const isWeb = Platform.OS === 'web';
+  const cameraReady = !isWeb && Boolean(permission?.granted);
   const pendingCount = queue.filter((q) => q.status === 'pending' || q.status === 'failed').length;
 
   return (
@@ -178,21 +199,43 @@ export default function ProQrScannerScreen() {
         </Pressable>
       </View>
 
-      {/* Camera Viewfinder */}
-      <View className="mx-4 h-64 overflow-hidden rounded-3xl border border-primary/40 bg-black">
-        <CameraView
-          style={{ flex: 1 }}
-          facing="back"
-          enableTorch={torchOn}
-          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-          onBarcodeScanned={handleBarCodeScanned}
-        />
-        <View
-          pointerEvents="none"
-          className="absolute inset-0 items-center justify-center"
-        >
-          <View className="h-44 w-44 rounded-2xl border-2 border-primary" />
-        </View>
+      {/* Camera Viewfinder (with Web / Manual-Fallback Support) */}
+      <View className="mx-4 h-56 overflow-hidden rounded-3xl border border-primary/40 bg-surface">
+        {cameraReady ? (
+          <>
+            <CameraView
+              style={{ flex: 1 }}
+              facing="back"
+              enableTorch={torchOn}
+              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+              onBarcodeScanned={handleBarCodeScanned}
+            />
+            <View
+              pointerEvents="none"
+              className="absolute inset-0 items-center justify-center"
+            >
+              <View className="h-40 w-40 rounded-2xl border-2 border-primary" />
+            </View>
+          </>
+        ) : (
+          <View className="flex-1 items-center justify-center px-6">
+            <Camera size={28} color={colors.primary} />
+            <Text className="mt-2 text-sm font-bold text-white">
+              {isWeb ? 'Web Preview · Manual Door Check-In' : 'Camera Permission Needed'}
+            </Text>
+            <Text className="mb-3 mt-1 text-center text-xs text-muted">
+              {isWeb
+                ? 'Type any DEVMEET-* pass code below to test live or offline-queued check-in.'
+                : 'Grant camera permission to scan QR passes or enter a code manually below.'}
+            </Text>
+            {!isWeb ? (
+              <NeonButton
+                title="Grant Camera Permission"
+                onPress={() => void requestPermission()}
+              />
+            ) : null}
+          </View>
+        )}
       </View>
 
       {/* Live Scan Feedback Banner */}

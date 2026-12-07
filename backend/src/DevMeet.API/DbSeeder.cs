@@ -83,6 +83,42 @@ public static class DbSeeder
             }
         }
 
+        // Idempotently provision live Clerk demo role accounts (Admin, Organizer, Moderator, User)
+        // so UserRoleCache resolves their exact roles on first authenticated request.
+        var demoIds = SeedConstants.DemoAccounts.All.Select(d => d.ClerkUserId).ToArray();
+        var demoEmails = SeedConstants.DemoAccounts.All.Select(d => d.Email.ToLowerInvariant()).ToArray();
+        var existingDemoUsers = await db.Users
+            .Where(u => demoIds.Contains(u.Id) || demoEmails.Contains(u.Email.ToLower()))
+            .ToListAsync(ct);
+
+        var demoAdded = 0;
+        foreach (var spec in SeedConstants.DemoAccounts.All)
+        {
+            var exists = existingDemoUsers.Any(u =>
+                u.Id == spec.ClerkUserId ||
+                u.Email.Equals(spec.Email, StringComparison.OrdinalIgnoreCase) ||
+                u.UserName.Equals(spec.Username, StringComparison.OrdinalIgnoreCase));
+
+            if (!exists)
+            {
+                db.Users.Add(AppUser.Create(
+                    id: spec.ClerkUserId,
+                    userName: spec.Username,
+                    email: spec.Email,
+                    displayName: spec.DisplayName,
+                    bio: spec.Bio,
+                    picture: null,
+                    roles: spec.Roles));
+                demoAdded++;
+            }
+        }
+
+        if (demoAdded > 0)
+        {
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Provisioned {Count} live Clerk demo role accounts.", demoAdded);
+        }
+
         if (!await db.UserFollowings.AnyAsync(ct))
         {
             db.UserFollowings.AddRange(

@@ -22,6 +22,11 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack, push: jest.fn(), replace: jest.fn() }),
 }));
 
+const mockUseAuth = jest.fn(() => ({ isSignedIn: true, signOut: jest.fn() }));
+jest.mock('@clerk/clerk-expo', () => ({
+  useAuth: () => mockUseAuth(),
+}));
+
 jest.mock('@/services/security/biometricGuard', () => ({
   requireBiometricConfirmation: jest.fn(),
 }));
@@ -99,6 +104,7 @@ describe('AdminCommandCenterScreen', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseAuth.mockReturnValue({ isSignedIn: true, signOut: jest.fn() });
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 
     mockRefundTrigger.mockReturnValue({ unwrap: jest.fn().mockResolvedValue({ succeeded: true }) });
@@ -171,10 +177,18 @@ describe('AdminCommandCenterScreen', () => {
     (useDeleteActivityAsAdminMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
   });
 
-  it('blocks non-admin users with Admin Access Required screen', async () => {
+  it.each([
+    ['User', true, ['User']],
+    ['Moderator', true, ['Moderator', 'User']],
+    ['Organizer', true, ['Organizer', 'User']],
+    ['Guest', false, []],
+  ])('blocks %s with Admin Access Required screen', async (_label, isSignedIn, testRoles) => {
+    mockUseAuth.mockReturnValue({ isSignedIn, signOut: jest.fn() });
     (useGetCurrentUserQuery as jest.Mock).mockReturnValue({
       isLoading: false,
-      data: { data: { id: 'u1', username: 'bob', displayName: 'Bob', roles: ['User'] } },
+      data: isSignedIn
+        ? { data: { id: 'u1', username: 'bob', displayName: 'Bob', roles: testRoles } }
+        : undefined,
     });
 
     await renderWithStore(<AdminCommandCenterScreen />);
