@@ -47,7 +47,11 @@ services:
         sync: false
       - key: Stripe__WebhookSecret
         sync: false
-      - key: Resend__ApiKey
+      - key: Brevo__ApiKey
+        sync: false
+      - key: Brevo__FromEmail
+        sync: false
+      - key: Brevo__ReplyToEmail
         sync: false
       - key: CloudinarySettings__CloudName
         sync: false

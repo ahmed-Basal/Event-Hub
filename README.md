@@ -26,7 +26,7 @@
   <a href="https://redis.io/"><img src="https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis 7" /></a>
   <a href="https://clerk.com/"><img src="https://img.shields.io/badge/Auth-Keycloak_26_%2B_Clerk-6C47FF?style=for-the-badge&logo=clerk&logoColor=white" alt="Keycloak and Clerk Auth" /></a>
   <a href="https://expo.dev/"><img src="https://img.shields.io/badge/Mobile-React_Native_%2B_Expo-000020?style=for-the-badge&logo=expo&logoColor=white" alt="React Native + Expo" /></a>
-  <img src="https://img.shields.io/badge/Core_Tests-61_passing-2EAD33?style=for-the-badge&logo=xunit&logoColor=white" alt="61 Core Tests Passing" />
+  <img src="https://img.shields.io/badge/Core_Tests-75_passing-2EAD33?style=for-the-badge&logo=xunit&logoColor=white" alt="75 Core Tests Passing" />
   <img src="https://img.shields.io/badge/Mobile_Tests-21_passing-2EAD33?style=for-the-badge&logo=jest&logoColor=white" alt="21 Mobile Tests Passing" />
   <img src="https://img.shields.io/badge/Playwright_E2E-15_tests-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright E2E 15 tests" />
   <a href="https://github.com/ahmed-Basal/Event-Hub/commits"><img src="https://img.shields.io/github/last-commit/ahmed-Basal/Event-Hub?style=for-the-badge" alt="Last commit" /></a>
@@ -158,7 +158,7 @@ flowchart LR
     U -.->|Auth UI| CLK["Clerk Auth<br/>Dark Branded Sign-In/Up"]
     WEB -->|Bearer JWT / Internal API| API["Azure App Service (Linux F1 Free)<br/>devmeet-egypt-api · Central India<br/>.NET 11 VSA + Hangfire"]
     API -->|sp_getapplock + EF Core| SQL[("Azure SQL Serverless Free Offer<br/>devmeet-sql-in26 / devmeetdb<br/>AutoPause 60m · Local Backup")]
-    API -.->|Optional| EXT["Stripe / Resend / Cloudinary"]
+    API -.->|Optional| EXT["Stripe / Brevo / Cloudinary"]
 ```
 
 ### Azure Resources & Zero-Cost Guardrails (`devmeet-azure-rg`)
@@ -190,6 +190,7 @@ flowchart LR
 | `Keycloak__Audience` | `none` | Disables audience check for default Clerk session JWTs |
 | `Cors__AllowedOrigins__0` / `ClientAppUrl` | `https://<your-web>.azurewebsites.net` | Frontend CORS allowlist & payment redirect base URL |
 | `Hangfire__DashboardUser` / `Hangfire__DashboardPassword` | `admin` / `<strong-secret>` | Protects `/hangfire` via Basic Auth + `Admin` role |
+| `Brevo__ApiKey` / `Brevo__FromEmail` / `Brevo__ReplyToEmail` | `xkeysib-...` / `noreply@yourdomain.com` | Brevo Transactional API v3 email delivery — see [BREVO_EMAIL_DELIVERABILITY.md](docs/BREVO_EMAIL_DELIVERABILITY.md) for DKIM/SPF/DMARC anti-spam setup |
 
 </details>
 
@@ -516,7 +517,7 @@ DevMeet Egypt includes a full-featured **Android & iOS** mobile application buil
 ## Testing & Verification
 
 ```bash
-# Backend unit, concurrency, security, reliability, mobile & architecture fitness tests (61 tests)
+# Backend unit, concurrency, security, reliability, mobile & architecture fitness tests (75 tests)
 dotnet test backend/tests/Core.Tests/Core.Tests.csproj --configuration Release
 
 # Mobile TypeScript check & Jest/RNTL test suite (6 suites, 21 tests)

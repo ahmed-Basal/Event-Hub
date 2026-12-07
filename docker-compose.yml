@@ -177,8 +177,15 @@ services:
       Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
       Stripe__PublishableKey: ${STRIPE_PUBLISHABLE_KEY:-}
       Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
-      Resend__ApiKey: ${RESEND_API_KEY:-}
-      Resend__FromEmail: ${RESEND_FROM_EMAIL:-}
+      Brevo__ApiKey: ${BREVO_API_KEY:-}
+      Brevo__FromEmail: ${BREVO_FROM_EMAIL:-noreply@devmeet-egypt.com}
+      Brevo__FromName: ${BREVO_FROM_NAME:-DevMeet Egypt}
+      Brevo__ReplyToEmail: ${BREVO_REPLY_TO_EMAIL:-support@devmeet-egypt.com}
+      Smtp__Host: ${SMTP_HOST:-smtp.gmail.com}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__Username: ${SMTP_USERNAME:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__FromEmail: ${SMTP_FROM_EMAIL:-}
       CloudinarySettings__CloudName: ${CLOUDINARY_CLOUD_NAME:-}
       CloudinarySettings__ApiKey: ${CLOUDINARY_API_KEY:-}
       CloudinarySettings__ApiSecret: ${CLOUDINARY_API_SECRET:-}

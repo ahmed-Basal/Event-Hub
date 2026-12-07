@@ -9,7 +9,15 @@ public sealed class IdentityFeature : IFeatureInstaller
     public void Install(IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<KeycloakOptions>().BindConfiguration(KeycloakOptions.SectionName);
-        services.AddOptions<ResendSettings>().BindConfiguration(ResendSettings.SectionName);
+        services.AddOptions<BrevoSettings>().BindConfiguration(BrevoSettings.SectionName);
+        services.AddOptions<SmtpSettings>().BindConfiguration(SmtpSettings.SectionName);
+        services.AddSingleton<ISmtpTransport, SystemNetSmtpTransport>();
+        services.AddHttpClient("Brevo", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.Accept.Add(
+                new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
+        });
 
         services.AddScoped<IUserRoleCache, UserRoleCache>();
         services.AddScoped<IClaimsTransformation, KeycloakClaimsTransformation>();
