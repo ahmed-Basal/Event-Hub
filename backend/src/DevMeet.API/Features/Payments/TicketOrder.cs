@@ -72,6 +72,12 @@ public sealed class TicketOrder
         StripeSessionId = sessionId.Trim();
     }
 
+    public void AttachStripePaymentIntent(string paymentIntentId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(paymentIntentId, nameof(paymentIntentId));
+        StripePaymentIntentId = paymentIntentId.Trim();
+    }
+
     public void MarkPaid(string? paymentIntentId = null)
     {
         if (Status == PaymentStatus.Paid) return;

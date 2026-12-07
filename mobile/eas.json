@@ -1,0 +1,36 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://devmeet-egypt-api.azurewebsites.net/api",
+        "EXPO_PUBLIC_HUB_URL": "https://devmeet-egypt-api.azurewebsites.net/comments"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://devmeet-egypt-api.azurewebsites.net/api",
+        "EXPO_PUBLIC_HUB_URL": "https://devmeet-egypt-api.azurewebsites.net/comments"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://devmeet-egypt-api.azurewebsites.net/api",
+        "EXPO_PUBLIC_HUB_URL": "https://devmeet-egypt-api.azurewebsites.net/comments"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

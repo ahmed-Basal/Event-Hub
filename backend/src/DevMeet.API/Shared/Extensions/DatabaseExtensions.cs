@@ -109,6 +109,23 @@ public static class DatabaseExtensions
             }
             else
             {
+                await db.Database.ExecuteSqlRawAsync("""
+                    IF OBJECT_ID(N'[dbo].[UserPushTokens]', N'U') IS NULL
+                    BEGIN
+                        CREATE TABLE [dbo].[UserPushTokens] (
+                            [Id] nvarchar(64) NOT NULL,
+                            [UserId] nvarchar(128) NOT NULL,
+                            [Token] nvarchar(255) NOT NULL,
+                            [Platform] nvarchar(32) NOT NULL,
+                            [DeviceName] nvarchar(128) NULL,
+                            [CreatedAtUtc] datetimeoffset NOT NULL,
+                            [UpdatedAtUtc] datetimeoffset NOT NULL,
+                            CONSTRAINT [PK_UserPushTokens] PRIMARY KEY ([Id])
+                        );
+                        CREATE UNIQUE INDEX [IX_UserPushTokens_Token] ON [dbo].[UserPushTokens] ([Token]);
+                        CREATE INDEX [IX_UserPushTokens_UserId] ON [dbo].[UserPushTokens] ([UserId]);
+                    END
+                    """, ct);
                 logger.LogInformation("Azure SQL Server schema already initialized.");
             }
         }

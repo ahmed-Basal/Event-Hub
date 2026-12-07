@@ -8,6 +8,13 @@ public sealed class NotificationsFeature : IFeatureInstaller
     public void Install(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<SseNotificationBroker>();
+        services.AddHttpClient("ExpoPush", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.DefaultRequestHeaders.Accept.Add(
+                new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
+        });
+        services.AddScoped<IExpoPushSender, ExpoPushSender>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<CleanupOldNotificationsJob>();
         services.AddSingleton<IRecurringJobRegistrar, NotificationsRecurringJobRegistrar>();

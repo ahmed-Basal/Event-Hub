@@ -20,6 +20,17 @@ public sealed record CheckoutSessionResult(
     string CheckoutUrl,
     bool IsSandbox);
 
+public sealed record MobilePaymentIntentResult(
+    string OrderId,
+    string PaymentIntentId,
+    string ClientSecret,
+    string PublishableKey,
+    string? CustomerId,
+    string? EphemeralKeySecret,
+    decimal Amount,
+    string Currency,
+    bool IsSandbox);
+
 public sealed record WebhookParseResult(
     bool IsValid,
     string EventId,
@@ -53,6 +64,22 @@ public interface IPaymentService
 
     Task<StripeSessionVerificationResult?> VerifyCheckoutSessionAsync(string sessionId, CancellationToken ct = default)
         => Task.FromResult<StripeSessionVerificationResult?>(null);
+
+    Task<MobilePaymentIntentResult> CreateMobilePaymentIntentAsync(
+        TicketOrder order,
+        Activity activity,
+        AppUser user,
+        CancellationToken ct = default)
+        => Task.FromResult(new MobilePaymentIntentResult(
+            order.Id,
+            $"pi_sandbox_{order.Id}",
+            $"pi_sandbox_{order.Id}_secret",
+            string.Empty,
+            null,
+            null,
+            order.Amount,
+            order.Currency,
+            IsSandbox: true));
 }
 
 public sealed class StripePaymentService(
@@ -264,5 +291,90 @@ public sealed class StripePaymentService(
             logger.LogWarning(ex, "Failed to verify Stripe checkout session {SessionId}.", sessionId);
             return null;
         }
+    }
+
+    public async Task<MobilePaymentIntentResult> CreateMobilePaymentIntentAsync(
+        TicketOrder order,
+        Activity activity,
+        AppUser user,
+        CancellationToken ct = default)
+    {
+        if (!IsStripeConfigured || _client.Value is null)
+        {
+            return new MobilePaymentIntentResult(
+                order.Id,
+                $"pi_sandbox_{order.Id}",
+                $"pi_sandbox_{order.Id}_secret",
+                string.Empty,
+                null,
+                null,
+                order.Amount,
+                order.Currency,
+                IsSandbox: true);
+        }
+
+        var currency = string.IsNullOrWhiteSpace(activity.Currency) ? "usd" : activity.Currency.ToLowerInvariant();
+        var multiplier = GetMinorUnitMultiplier(currency);
+
+        var customerService = new CustomerService(_client.Value);
+        Customer? customer = null;
+        if (!string.IsNullOrWhiteSpace(user.Email))
+        {
+            var existing = await customerService.ListAsync(
+                new CustomerListOptions { Email = user.Email, Limit = 1 },
+                cancellationToken: ct);
+            customer = existing.Data.FirstOrDefault();
+        }
+
+        customer ??= await customerService.CreateAsync(
+            new CustomerCreateOptions
+            {
+                Email = user.Email,
+                Name = user.DisplayName,
+                Metadata = new Dictionary<string, string>
+                {
+                    ["userId"] = user.Id
+                }
+            },
+            cancellationToken: ct);
+
+        var ephemeralKeyService = new EphemeralKeyService(_client.Value);
+        var ephemeralKey = await ephemeralKeyService.CreateAsync(
+            new EphemeralKeyCreateOptions
+            {
+                Customer = customer.Id,
+                StripeVersion = StripeConfiguration.ApiVersion
+            },
+            cancellationToken: ct);
+
+        var intentService = new PaymentIntentService(_client.Value);
+        var intent = await intentService.CreateAsync(
+            new PaymentIntentCreateOptions
+            {
+                Amount = (long)Math.Round(activity.Price * multiplier, MidpointRounding.AwayFromZero),
+                Currency = currency,
+                Customer = customer.Id,
+                AutomaticPaymentMethods = new PaymentIntentAutomaticPaymentMethodsOptions { Enabled = true },
+                Description = $"{activity.Title} ({activity.Venue}, {activity.City})",
+                Metadata = new Dictionary<string, string>
+                {
+                    ["orderId"] = order.Id,
+                    ["activityId"] = activity.Id,
+                    ["userId"] = user.Id
+                }
+            },
+            new RequestOptions { IdempotencyKey = $"pi:{order.Id}" },
+            ct);
+
+        return new MobilePaymentIntentResult(
+            order.Id,
+            intent.Id,
+            intent.ClientSecret,
+            _settings.PublishableKey,
+            customer.Id,
+            ephemeralKey.Secret,
+            order.Amount,
+            order.Currency,
+            IsSandbox: false);
     }
 }

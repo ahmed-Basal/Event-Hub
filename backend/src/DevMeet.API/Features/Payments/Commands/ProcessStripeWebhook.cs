@@ -94,8 +94,10 @@ public sealed class ProcessStripeWebhookEndpoint(
             {
                 case "checkout.session.completed":
                 case "checkout.session.async_payment_succeeded":
+                case "payment_intent.succeeded":
                 {
-                    if (!string.IsNullOrWhiteSpace(parsed.PaymentStatus) &&
+                    if (parsed.EventType != "payment_intent.succeeded" &&
+                        !string.IsNullOrWhiteSpace(parsed.PaymentStatus) &&
                         !string.Equals(parsed.PaymentStatus, "paid", StringComparison.OrdinalIgnoreCase))
                     {
                         logger.LogInformation(
@@ -120,6 +122,8 @@ public sealed class ProcessStripeWebhookEndpoint(
                     break;
                 }
                 case "checkout.session.expired":
+                case "payment_intent.payment_failed":
+                case "payment_intent.canceled":
                 {
                     var order = await FindOrderAsync(parsed, ct);
                     if (order is not null && order.Status == PaymentStatus.Pending)
@@ -259,7 +263,13 @@ public sealed class ProcessStripeWebhookEndpoint(
 
         if (!string.IsNullOrWhiteSpace(parsed.SessionId))
         {
-            return await db.TicketOrders.FirstOrDefaultAsync(o => o.StripeSessionId == parsed.SessionId, ct);
+            var bySession = await db.TicketOrders.FirstOrDefaultAsync(o => o.StripeSessionId == parsed.SessionId, ct);
+            if (bySession is not null) return bySession;
+        }
+
+        if (!string.IsNullOrWhiteSpace(parsed.PaymentIntentId))
+        {
+            return await db.TicketOrders.FirstOrDefaultAsync(o => o.StripePaymentIntentId == parsed.PaymentIntentId, ct);
         }
 
         return null;

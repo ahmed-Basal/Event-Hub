@@ -298,7 +298,8 @@ public sealed class SseNotificationBroker(
 public sealed class NotificationService(
     AppDbContext db,
     SseNotificationBroker broker,
-    ILogger<NotificationService>? logger = null) : INotificationService
+    ILogger<NotificationService>? logger = null,
+    IExpoPushSender? pushSender = null) : INotificationService
 {
     public Task SendAsync(
         string recipientId,
@@ -353,5 +354,71 @@ public sealed class NotificationService(
                 logger?.LogWarning(ex, "Real-time SSE publish failed for notification {NotificationId}.", entity.Id);
             }
         }
+
+        if (pushSender is not null)
+        {
+            await DispatchExpoPushAsync(distinct, type, message, targetUrl, ct);
+        }
     }
+
+    private async Task DispatchExpoPushAsync(
+        List<string> recipientIds,
+        NotificationType type,
+        string message,
+        string? targetUrl,
+        CancellationToken ct)
+    {
+        try
+        {
+            var tokens = await db.UserPushTokens.AsNoTracking()
+                .Where(t => recipientIds.Contains(t.UserId))
+                .Select(t => t.Token)
+                .ToListAsync(ct);
+
+            if (tokens.Count == 0)
+                return;
+
+            var title = GetPushTitle(type);
+            var data = new Dictionary<string, string>
+            {
+                ["type"] = type.ToString(),
+                ["targetUrl"] = targetUrl ?? string.Empty
+            };
+
+            var pushMessages = tokens
+                .Distinct(StringComparer.Ordinal)
+                .Select(token => new ExpoPushMessage(token, title, message, data))
+                .ToList();
+
+            var invalidTokens = await pushSender!.SendAsync(pushMessages, ct);
+            if (invalidTokens.Count > 0)
+            {
+                var staleRows = await db.UserPushTokens
+                    .Where(t => invalidTokens.Contains(t.Token))
+                    .ToListAsync(ct);
+                if (staleRows.Count > 0)
+                {
+                    db.UserPushTokens.RemoveRange(staleRows);
+                    await db.SaveChangesAsync(ct);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger?.LogWarning(ex, "Expo push dispatch failed for notification type {NotificationType}.", type);
+        }
+    }
+
+    private static string GetPushTitle(NotificationType type) => type switch
+    {
+        NotificationType.WaitlistPromoted => "You're off the waitlist!",
+        NotificationType.ActivityReminder => "Event Reminder",
+        NotificationType.ActivityCancelled => "Event Cancelled",
+        NotificationType.ActivityReactivated => "Event Reactivated",
+        NotificationType.TicketPurchased => "Ticket Confirmed",
+        NotificationType.TicketRefunded => "Ticket Refunded",
+        NotificationType.NewComment => "New Event Message",
+        NotificationType.NewFollower => "New Follower",
+        _ => "DevMeet Egypt"
+    };
 }

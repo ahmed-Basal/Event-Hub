@@ -64,3 +64,12 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+## Mobile (Expo / React Native)
+mobile/.expo/
+mobile/android/
+mobile/ios/
+mobile/coverage/
+mobile/.env
+mobile/.env.*
+!mobile/.env.example

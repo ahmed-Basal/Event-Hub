@@ -25,7 +25,9 @@
   <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL_17_%2F_Azure_SQL-Dual_Engine-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 17 and Azure SQL Server" /></a>
   <a href="https://redis.io/"><img src="https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis 7" /></a>
   <a href="https://clerk.com/"><img src="https://img.shields.io/badge/Auth-Keycloak_26_%2B_Clerk-6C47FF?style=for-the-badge&logo=clerk&logoColor=white" alt="Keycloak and Clerk Auth" /></a>
-  <img src="https://img.shields.io/badge/Core_Tests-50_passing-2EAD33?style=for-the-badge&logo=xunit&logoColor=white" alt="50 Core Tests Passing" />
+  <a href="https://expo.dev/"><img src="https://img.shields.io/badge/Mobile-React_Native_%2B_Expo-000020?style=for-the-badge&logo=expo&logoColor=white" alt="React Native + Expo" /></a>
+  <img src="https://img.shields.io/badge/Core_Tests-61_passing-2EAD33?style=for-the-badge&logo=xunit&logoColor=white" alt="61 Core Tests Passing" />
+  <img src="https://img.shields.io/badge/Mobile_Tests-21_passing-2EAD33?style=for-the-badge&logo=jest&logoColor=white" alt="21 Mobile Tests Passing" />
   <img src="https://img.shields.io/badge/Playwright_E2E-15_tests-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright E2E 15 tests" />
   <a href="https://github.com/ahmed-Basal/Event-Hub/commits"><img src="https://img.shields.io/github/last-commit/ahmed-Basal/Event-Hub?style=for-the-badge" alt="Last commit" /></a>
 </p>
@@ -495,11 +497,30 @@ All seeded dev accounts use password: **`Pa$$w0rd`**
 
 ---
 
+## Cross-Platform Mobile App (`mobile/`)
+
+DevMeet Egypt includes a full-featured **Android & iOS** mobile application built with **Expo (Development Build / EAS)**, **Expo Router**, **TypeScript**, **Redux Toolkit + RTK Query**, **MMKV Persist**, **NativeWind (Dark Neon)**, and **Clerk (`@clerk/clerk-expo`)**, connecting directly to the `.NET 11` API alongside the Next.js web app.
+
+### Mobile Engineering Challenges & Solutions
+
+| Mobile Engineering Challenge | Solution Implemented |
+| :--- | :--- |
+| **1. Offline Venue QR Wallet & Door Scanning** | `ticketsCacheSlice` persisted in encrypted **MMKV** keeps `DEVMEET-*` QR passes available with zero connectivity; tapping a pass boosts screen brightness to 100% (`expo-brightness`). Organizers get a **Pro QR Scanner** (`expo-camera` + Torch + manual fallback) with an **Offline Check-In Queue** (`offlineCheckInSlice`) that auto-syncs via `NetInfo` on reconnect. |
+| **2. Smart Stripe PaymentSheet + Azure Sandbox** | `POST /api/payments/payment-intent/{activityId}` mirrors the exact `activity:{id}` advisory lock and `Idempotency-Key` replay semantics. Mobile auto-detects `isSandbox: true` (for `$0/mo` Azure demos) vs live Stripe `PaymentSheet` (`@stripe/stripe-react-native`). |
+| **3. Azure Free-Tier Cold-Start Resilience** | RTK Query `baseQueryWithColdStartAndRetry` detects slow wake-ups (> 3.5s) to show a non-blocking `ColdStartBanner` and retries transient `502`/`503`/`504` GET responses automatically. |
+| **4. Biometric Admin Guard & Role-Aware UX** | Sensitive Admin actions (Stripe refunds, RBAC role updates, permanent event deletion) in `mobile/app/admin/index.tsx` are gated by `expo-local-authentication` (Face ID / Fingerprint + passcode fallback) and self-lockout protection. |
+| **5. Zero-Cost Egypt Map & Push Notifications** | Interactive dark-mode **Leaflet + OpenStreetMap/CartoDB** map (`$0/mo`, zero API key) with GPS **Near-Me** distance sorting, paired with **Expo Push Notifications** (`UserPushTokens`) and automatic `DeviceNotRegistered` token pruning. |
+
+---
+
 ## Testing & Verification
 
 ```bash
-# Backend unit, concurrency, security, reliability & architecture fitness tests (50 tests)
+# Backend unit, concurrency, security, reliability, mobile & architecture fitness tests (61 tests)
 dotnet test backend/tests/Core.Tests/Core.Tests.csproj --configuration Release
+
+# Mobile TypeScript check & Jest/RNTL test suite (6 suites, 21 tests)
+cd mobile && npx tsc --noEmit && npm test -- --watchAll=false
 
 # Frontend TypeScript check, ESLint & production build
 cd frontend && npx tsc --noEmit && npm run lint && npm run build

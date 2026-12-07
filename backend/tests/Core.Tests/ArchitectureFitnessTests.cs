@@ -23,6 +23,7 @@ public class ArchitectureFitnessTests
         typeof(TicketOrder),
         typeof(Comment),
         typeof(Notification),
+        typeof(UserPushToken),
         typeof(Photo),
         typeof(AuditLog),
         typeof(UserFollowing),
