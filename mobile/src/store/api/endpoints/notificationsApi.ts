@@ -1,9 +1,9 @@
 import { baseApi } from '../baseApi';
-import type { ApiResponse, NotificationDto } from '../types';
+import type { ApiResponse, NotificationsEnvelopeDto } from '../types';
 
 export const notificationsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getNotifications: builder.query<ApiResponse<NotificationDto[]>, void>({
+    getNotifications: builder.query<ApiResponse<NotificationsEnvelopeDto>, void>({
       query: () => '/notifications',
       providesTags: ['Notifications'],
     }),

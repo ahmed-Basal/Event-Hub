@@ -5,7 +5,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
-import { ClerkProvider } from '@clerk/clerk-expo';
+import { ClerkProvider } from '@clerk/expo';
+import { tokenCache } from '@clerk/expo/token-cache';
 import { StripeProviderBridge } from '@/components/payments/StripeProviderBridge';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { Stack, useRouter, useSegments } from 'expo-router';
@@ -14,7 +15,6 @@ import { ColdStartBanner } from '@/components/common/ColdStartBanner';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { ClerkAuthBridge } from '@/services/auth/ClerkAuthBridge';
-import { tokenCache } from '@/services/auth/tokenCache';
 import { useAppSelector } from '@/store/hooks';
 import { persistor, store } from '@/store/store';
 import { colors } from '@/theme/tokens';
@@ -29,7 +29,8 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onOnboarding = segments[0] === 'onboarding';
-    if (!hasCompletedOnboarding && !onOnboarding) {
+    const onAuth = segments[0] === '(auth)';
+    if (!hasCompletedOnboarding && !onOnboarding && !onAuth) {
       router.replace('/onboarding');
     }
   }, [hasCompletedOnboarding, segments, router]);
@@ -78,7 +79,7 @@ export default function RootLayout() {
               {clerkPublishableKey ? (
                 <ClerkProvider
                   publishableKey={clerkPublishableKey}
-                  tokenCache={Platform.OS === 'web' ? undefined : tokenCache}
+                  tokenCache={tokenCache}
                 >
                   <ClerkAuthBridge />
                   <AppShell />

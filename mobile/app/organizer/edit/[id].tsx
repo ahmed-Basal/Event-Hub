@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useAuth } from '@clerk/clerk-expo';
+import { useAuth } from '@clerk/expo';
 import * as Haptics from 'expo-haptics';
 import { ArrowLeft, ShieldAlert } from 'lucide-react-native';
 import { NeonButton } from '@/components/common/NeonButton';

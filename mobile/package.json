@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@clerk/clerk-expo": "^2.20.4",
+    "@clerk/expo": "^4.18.4",
     "@expo/metro-runtime": "^58.0.18",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@hookform/resolvers": "^7.0.12",

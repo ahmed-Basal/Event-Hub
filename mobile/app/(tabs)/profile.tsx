@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useAuth } from '@clerk/clerk-expo';
+import { useAuth } from '@clerk/expo';
 import { Shield, ShieldCheck } from 'lucide-react-native';
 import { NeonButton } from '@/components/common/NeonButton';
 import { baseApi } from '@/store/api/baseApi';

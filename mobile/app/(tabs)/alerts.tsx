@@ -1,7 +1,7 @@
-import React from 'react';
+﻿import React from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useAuth } from '@clerk/clerk-expo';
+import { useAuth } from '@clerk/expo';
 import { FlashList } from '@shopify/flash-list';
 import { Bell, CheckCheck } from 'lucide-react-native';
 import { formatDistanceToNow } from 'date-fns';
@@ -23,7 +23,14 @@ export default function AlertsScreen() {
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead] = useMarkAllNotificationsReadMutation();
 
-  const notifications = isSignedIn ? (data?.data ?? []) : [];
+  const rawNotifs = data?.data;
+  const notifications: NotificationDto[] = isSignedIn
+    ? Array.isArray(rawNotifs?.items)
+      ? rawNotifs.items
+      : Array.isArray(rawNotifs)
+        ? rawNotifs
+        : []
+    : [];
 
   if (!isSignedIn) {
     return (

@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { useSignIn } from '@clerk/clerk-expo';
+import { useSignIn } from '@clerk/expo';
 import { NeonButton } from '@/components/common/NeonButton';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { completeOnboarding } from '@/store/slices/preferencesSlice';
 import { colors } from '@/theme/tokens';
 
 const DEMO_ACCOUNTS = [
@@ -14,35 +16,71 @@ const DEMO_ACCOUNTS = [
 
 const DEMO_PASSWORD = 'DevMeetEgypt@2026!';
 
+function extractClerkError(err: unknown, fallback: string): string {
+  if (!err || typeof err !== 'object') return fallback;
+  const e = err as {
+    longMessage?: string;
+    message?: string;
+    errors?: { longMessage?: string; message?: string }[];
+  };
+  return e.errors?.[0]?.longMessage ?? e.errors?.[0]?.message ?? e.longMessage ?? e.message ?? fallback;
+}
+
 export default function SignInScreen() {
-  const { signIn, setActive, isLoaded } = useSignIn();
+  const { signIn, errors, fetchStatus } = useSignIn();
   const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { hasCompletedOnboarding, favoriteTracks, preferredCity } = useAppSelector(
+    (s) => s.preferences
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const onSignIn = async () => {
-    if (!isLoaded) return;
+    if (!signIn) return;
     setError(null);
     setLoading(true);
     try {
-      const attempt = await signIn.create({ identifier: email.trim(), password });
-      if (attempt.status === 'complete') {
-        await setActive({ session: attempt.createdSessionId });
-        router.replace('/(tabs)');
+      const { error: pwError } = await signIn.password({
+        emailAddress: email.trim(),
+        password,
+      });
+
+      if (pwError) {
+        setError(extractClerkError(pwError, 'Invalid email or password.'));
+        return;
+      }
+
+      if (signIn.status === 'complete') {
+        if (!hasCompletedOnboarding) {
+          dispatch(completeOnboarding({ favoriteTracks, preferredCity }));
+        }
+        const { error: finError } = await signIn.finalize({
+          navigate: () => {
+            router.replace('/(tabs)');
+          },
+        });
+        if (finError) {
+          setError(extractClerkError(finError, 'Could not activate session.'));
+        }
       } else {
-        setError('Additional verification required.');
+        setError(`Additional verification required (${signIn.status ?? 'unknown'}).`);
       }
     } catch (err: unknown) {
-      const msg =
-        (err as { errors?: { message?: string }[] })?.errors?.[0]?.message ??
-        'Invalid email or password.';
-      setError(msg);
+      setError(extractClerkError(err, 'Invalid email or password.'));
     } finally {
       setLoading(false);
     }
   };
+
+  const displayedError =
+    error ??
+    errors?.fields?.identifier?.message ??
+    errors?.fields?.password?.message ??
+    errors?.global?.[0]?.message ??
+    null;
 
   return (
     <KeyboardAvoidingView
@@ -58,9 +96,9 @@ export default function SignInScreen() {
           Sign in to manage tickets, RSVP, and join event chat.
         </Text>
 
-        {error ? (
+        {displayedError ? (
           <View className="mb-4 rounded-xl border border-danger/40 bg-danger/10 p-3">
-            <Text className="text-xs text-danger">{error}</Text>
+            <Text className="text-xs text-danger">{displayedError}</Text>
           </View>
         ) : null}
 
@@ -82,7 +120,11 @@ export default function SignInScreen() {
           className="mb-6 rounded-xl border border-white/10 bg-surface px-4 py-3.5 text-white"
         />
 
-        <NeonButton title="Sign In" onPress={onSignIn} loading={loading} />
+        <NeonButton
+          title="Sign In"
+          onPress={onSignIn}
+          loading={loading || fetchStatus === 'fetching'}
+        />
 
         {/* Quick-fill demo roles for recruiters & QA */}
         <View className="mt-6 rounded-2xl border border-white/10 bg-surface p-3.5">

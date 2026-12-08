@@ -99,6 +99,11 @@ export interface NotificationDto {
   actorImage?: string | null;
 }
 
+export interface NotificationsEnvelopeDto {
+  unreadCount: number;
+  items: NotificationDto[];
+}
+
 export interface CurrentUserDto {
   id: string;
   username: string;

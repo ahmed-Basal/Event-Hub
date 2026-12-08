@@ -5,7 +5,7 @@ import { FlashList } from '@shopify/flash-list';
 import QRCode from 'react-native-qrcode-svg';
 import * as Brightness from 'expo-brightness';
 import * as Haptics from 'expo-haptics';
-import { useAuth } from '@clerk/clerk-expo';
+import { useAuth } from '@clerk/expo';
 import { Maximize2, QrCode, Sun, Ticket, X } from 'lucide-react-native';
 import { format } from 'date-fns';
 import { NeonButton } from '@/components/common/NeonButton';

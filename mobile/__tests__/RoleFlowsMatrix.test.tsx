@@ -40,15 +40,19 @@ jest.mock('expo-router', () => ({
 
 const mockSignOut = jest.fn(async () => undefined);
 const mockUseAuth = jest.fn(() => ({ isSignedIn: false, signOut: mockSignOut }));
-const mockSignInCreate = jest.fn();
-const mockSetActive = jest.fn();
+const mockSignInPassword = jest.fn(async () => ({ error: null }));
+const mockSignInFinalize = jest.fn(async () => ({ error: null }));
 
-jest.mock('@clerk/clerk-expo', () => ({
+jest.mock('@clerk/expo', () => ({
   useAuth: () => mockUseAuth(),
   useSignIn: () => ({
-    signIn: { create: mockSignInCreate },
-    setActive: mockSetActive,
-    isLoaded: true,
+    signIn: {
+      status: 'complete',
+      password: mockSignInPassword,
+      finalize: mockSignInFinalize,
+    },
+    errors: { fields: {}, global: [] },
+    fetchStatus: 'idle',
   }),
 }));
 
@@ -142,7 +146,7 @@ describe('DevMeet Egypt Mobile — 5-Role End-to-End Test Matrix', () => {
     mockUseAuth.mockReturnValue({ isSignedIn: false, signOut: mockSignOut });
     (useGetCurrentUserQuery as jest.Mock).mockReturnValue({ isLoading: false, data: undefined });
     (useGetNotificationsQuery as jest.Mock).mockReturnValue({
-      data: { data: [] },
+      data: { data: { unreadCount: 0, items: [] } },
       isFetching: false,
       refetch: jest.fn(),
     });

@@ -23,7 +23,7 @@ jest.mock('expo-router', () => ({
 }));
 
 const mockUseAuth = jest.fn(() => ({ isSignedIn: true, signOut: jest.fn() }));
-jest.mock('@clerk/clerk-expo', () => ({
+jest.mock('@clerk/expo', () => ({
   useAuth: () => mockUseAuth(),
 }));
 

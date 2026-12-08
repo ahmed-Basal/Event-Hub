@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react';
+﻿import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
-import { useAuth } from '@clerk/clerk-expo';
-import { API_BASE_URL, setAuthTokenProvider } from '@/store/api/baseApi';
+import { useAuth } from '@clerk/expo';
+import { API_BASE_URL, baseApi, setAuthTokenProvider } from '@/store/api/baseApi';
 import { useRegisterPushTokenMutation } from '@/store/api/endpoints/notificationsApi';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setConnected } from '@/store/slices/networkSlice';
@@ -17,17 +17,26 @@ export function ClerkAuthBridge() {
   const isConnected = useAppSelector((s) => s.network.isConnected);
   const [registerPushToken] = useRegisterPushTokenMutation();
   const registeredTokenRef = useRef<string | null>(null);
+  const authRef = useRef({ isSignedIn, getToken });
+  authRef.current = { isSignedIn, getToken };
+
+  // Bind synchronously so the very first authenticated RTK Query call on the same render tick receives the JWT.
+  setAuthTokenProvider(async () => {
+    if (!authRef.current.isSignedIn) return null;
+    return (await authRef.current.getToken()) ?? null;
+  });
 
   useEffect(() => {
-    setAuthTokenProvider(async () => {
-      if (!isSignedIn) return null;
-      return (await getToken()) ?? null;
-    });
+    if (isSignedIn) {
+      dispatch(baseApi.util.invalidateTags(['Identity', 'Notifications', 'Tickets', 'Admin', 'AuditLogs']));
+    }
+  }, [isSignedIn, dispatch]);
 
+  useEffect(() => {
     return () => {
       setAuthTokenProvider(null);
     };
-  }, [isSignedIn, getToken]);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = NetInfo.addEventListener((state) => {

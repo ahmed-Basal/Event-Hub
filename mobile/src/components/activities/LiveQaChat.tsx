@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr';
-import { useAuth } from '@clerk/clerk-expo';
+import { useAuth } from '@clerk/expo';
 import { Send, Wifi, WifiOff } from 'lucide-react-native';
 import { formatDistanceToNow } from 'date-fns';
 import { HUB_URL } from '@/store/api/baseApi';
