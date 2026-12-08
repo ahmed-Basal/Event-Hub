@@ -18,20 +18,20 @@
 </p>
 
 <p align="center">
-  <a href="https://devmeet-egypt-web.azurewebsites.net"><img src="https://img.shields.io/badge/Live_Web-Azure_Free-0078D4?style=for-the-badge" alt="Live Web App on Azure" /></a>
-  <a href="https://devmeet-egypt-mobile.azurewebsites.net"><img src="https://img.shields.io/badge/Live_Mobile-Expo_Web-0EA5E9?style=for-the-badge&logo=expo&logoColor=white" alt="Live Mobile Preview" /></a>
-  <a href="https://github.com/ahmed-Basal/Event-Hub/releases/download/v1.0.0/devmeet-egypt-android.apk"><img src="https://img.shields.io/badge/Download_APK-Android_v1.0.0-3DDC84?style=for-the-badge&logo=android&logoColor=black" alt="Download Android APK v1.0.0" /></a>
+  <a href="https://devmeet-egypt-web.azurewebsites.net"><img src="docs/assets/badges/live-web.svg" alt="Live Web App on Azure" /></a>
+  <a href="https://devmeet-egypt-mobile.azurewebsites.net"><img src="docs/assets/badges/live-mobile.svg" alt="Live Mobile Preview" /></a>
+  <a href="https://github.com/ahmed-Basal/Event-Hub/releases/download/v1.0.0/devmeet-egypt-android.apk"><img src="docs/assets/badges/download-apk.svg" alt="Download Android APK v1.0.0" /></a>
   <a href="https://github.com/ahmed-Basal/Event-Hub/actions/workflows/ci.yml"><img src="https://github.com/ahmed-Basal/Event-Hub/actions/workflows/ci.yml/badge.svg" alt="CI Pipeline" /></a>
 </p>
 
 <p align="center">
-  <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-11.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 11" /></a>
-  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-15.5-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js 15" /></a>
-  <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" /></a>
-  <a href="https://expo.dev/"><img src="https://img.shields.io/badge/Expo-React_Native-000020?style=for-the-badge&logo=expo&logoColor=white" alt="Expo React Native" /></a>
-  <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL_%26_Azure_SQL-Dual_Engine-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL and Azure SQL" /></a>
-  <a href="https://redis.io/"><img src="https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis 7" /></a>
-  <img src="https://img.shields.io/badge/Tests-142_Passing-2EAD33?style=for-the-badge" alt="142 Automated Tests Passing" />
+  <a href="https://dotnet.microsoft.com/"><img src="docs/assets/badges/dotnet.svg" alt=".NET 11" /></a>
+  <a href="https://nextjs.org/"><img src="docs/assets/badges/nextjs.svg" alt="Next.js 15" /></a>
+  <a href="https://react.dev/"><img src="docs/assets/badges/react.svg" alt="React 19" /></a>
+  <a href="https://expo.dev/"><img src="docs/assets/badges/expo.svg" alt="Expo React Native" /></a>
+  <a href="https://www.postgresql.org/"><img src="docs/assets/badges/database.svg" alt="PostgreSQL and Azure SQL" /></a>
+  <a href="https://redis.io/"><img src="docs/assets/badges/redis.svg" alt="Redis 7" /></a>
+  <img src="docs/assets/badges/tests.svg" alt="142 Automated Tests Passing" />
 </p>
 
 <p align="center">
