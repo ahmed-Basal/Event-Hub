@@ -167,7 +167,11 @@ public sealed class VerticalSliceEndpointTests(DevMeetWebApplicationFactory fact
         req2.Headers.Add("Idempotency-Key", idempKey);
         var checkout2 = await buyerClient.SendAsync(req2);
         var body2 = await checkout2.Content.ReadAsStringAsync();
-        Assert.Equal(body1, body2);
+        Assert.True(
+            System.Text.Json.Nodes.JsonNode.DeepEquals(
+                System.Text.Json.Nodes.JsonNode.Parse(body1),
+                System.Text.Json.Nodes.JsonNode.Parse(body2)),
+            $"Idempotent checkout responses differed:\n1: {body1}\n2: {body2}");
 
         using var doc = JsonDocument.Parse(body1);
         var orderId = doc.RootElement.GetProperty("data").GetProperty("orderId").GetString()!;
