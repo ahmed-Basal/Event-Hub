@@ -120,13 +120,24 @@ public sealed class DevMeetWebApplicationFactory : WebApplicationFactory<Program
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        var connStr = _postgres.GetConnectionString();
+
         builder.UseEnvironment("Testing");
+        builder.UseSetting("ConnectionStrings:DefaultConnection", connStr);
+        builder.UseSetting("Hangfire:Enabled", "false");
+        builder.UseSetting("ApplyMigrationsOnStartup", "true");
+        builder.UseSetting("Seeding:Enabled", "false");
+        builder.UseSetting("DisableHttpsRedirection", "true");
+        builder.UseSetting("Seq:ServerUrl", "");
+        builder.UseSetting("OpenTelemetry:SeqOtlpEndpoint", "");
+        builder.UseSetting("OpenTelemetry:JaegerOtlpEndpoint", "");
+        builder.UseSetting("OpenTelemetry:OtlpCollectorEndpoint", "");
 
         builder.ConfigureAppConfiguration((_, config) =>
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:DefaultConnection"] = _postgres.GetConnectionString(),
+                ["ConnectionStrings:DefaultConnection"] = connStr,
                 ["Hangfire:Enabled"] = "false",
                 ["ApplyMigrationsOnStartup"] = "true",
                 ["Seeding:Enabled"] = "false",
