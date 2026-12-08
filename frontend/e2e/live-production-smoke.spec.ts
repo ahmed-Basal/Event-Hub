@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API_BASE_URL = (process.env.API_BASE_URL || 'https://devmeet-api.vercel.app').replace(/\/$/, '');
+const API_BASE_URL = (process.env.API_BASE_URL || 'https://devmeet-egypt-api.azurewebsites.net').replace(/\/$/, '');
 
 function attachRuntimeGuards(page: Page) {
   const pageErrors: string[] = [];

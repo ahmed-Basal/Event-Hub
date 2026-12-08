@@ -32,11 +32,11 @@ services:
       - key: Keycloak__RequireHttpsMetadata
         value: "true"
       - key: Cors__AllowedOrigins__0
-        value: https://devmeet-egypt-me-5b23.vercel.app
+        value: https://devmeet-egypt-web.azurewebsites.net
       - key: Cors__AllowedOrigins__1
-        value: https://devmeet-egypt.vercel.app
+        value: https://devmeet-egypt-mobile.azurewebsites.net
       - key: ClientAppUrl
-        value: https://devmeet-egypt-me-5b23.vercel.app
+        value: https://devmeet-egypt-web.azurewebsites.net
       - key: ConnectionStrings__DefaultConnection
         sync: false
       - key: Hangfire__DashboardUser

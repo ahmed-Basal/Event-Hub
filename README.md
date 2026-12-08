@@ -283,7 +283,7 @@ az webapp deploy -g devmeet-azure-rg -n <web-app-name> --src-path ../artifacts/d
 
 > **Windows Tip:** When zipping from PowerShell on Windows, avoid `Compress-Archive` (which embeds `\` separators on Linux). Use `tar.exe -a -c -f` or `.NET System.IO.Compression.ZipArchive` with `.Replace('\', '/')` entry names.
 
-> **Alternative Cloud Blueprint:** A free-tier **Render.com** Docker blueprint is also included at [`render.yaml`](render.yaml) for pairing with Supabase/Neon PostgreSQL + Vercel.
+> **Alternative Cloud Blueprint:** A free-tier **Render.com** Docker blueprint is also included at [`render.yaml`](render.yaml) for pairing with Supabase/Neon PostgreSQL or Azure App Service.
 
 ---
 
