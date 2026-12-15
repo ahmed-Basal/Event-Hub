@@ -86,7 +86,7 @@ type AdminTab = 'events' | 'orders' | 'users' | 'audit';
                     {{ track.track }}
                   </p>
                   <p class="mt-1 text-sm font-bold tabular-nums" style="color: var(--dm-text)">
-                    {{ track.eventsCount }} events · {{ track.attendeesCount }} attendees
+                    {{ track.eventsCount }} {{ track.eventsCount === 1 ? 'event' : 'events' }} · {{ track.attendeesCount }} {{ track.attendeesCount === 1 ? 'attendee' : 'attendees' }}
                   </p>
                   <p class="mt-0.5 font-mono text-xs tabular-nums" style="color: var(--dm-text-muted)">
                     {{ track.revenue | currency: 'USD' : 'symbol' : '1.0-0' }} revenue

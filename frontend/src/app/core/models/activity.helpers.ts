@@ -3,15 +3,11 @@ import { Activity } from './domain.models';
 export const ACTIVITY_CATEGORIES = [
   { label: 'Backend', value: 'backend', color: 'emerald' },
   { label: 'Frontend', value: 'frontend', color: 'indigo' },
-  { label: 'DevOps', value: 'devops', color: 'amber' },
-  { label: 'Cybersecurity', value: 'cybersecurity', color: 'coral' },
-  { label: 'Data Analysis', value: 'dataanalysis', color: 'indigo' },
-  { label: 'Culture', value: 'culture', color: 'amber' },
-  { label: 'Film', value: 'film', color: 'coral' },
-  { label: 'Food', value: 'food', color: 'amber' },
-  { label: 'Music', value: 'music', color: 'indigo' },
-  { label: 'Travel', value: 'travel', color: 'emerald' },
-  { label: 'Drinks', value: 'drinks', color: 'coral' },
+  { label: 'AI & ML', value: 'ai', color: 'amber' },
+  { label: 'DevOps & Cloud', value: 'devops', color: 'amber' },
+  { label: 'Cybersecurity', value: 'security', color: 'coral' },
+  { label: 'Data & Analytics', value: 'data', color: 'indigo' },
+  { label: 'Mobile', value: 'mobile', color: 'emerald' },
 ] as const;
 
 export const ACTIVITY_LEVELS = [
@@ -120,20 +116,24 @@ export function getCategoryImage(category?: string, customImage?: string | null)
     return customImage;
   }
   const normalized = (category || 'backend').toLowerCase().replace(/\s+/g, '');
-  const known = [
-    'backend',
-    'frontend',
-    'devops',
-    'cybersecurity',
-    'dataanalysis',
-    'drinks',
-    'culture',
-    'film',
-    'food',
-    'music',
-    'travel',
-  ];
-  return known.includes(normalized)
-    ? `/images/categoryImages/${normalized}.jpg`
-    : '/images/categoryImages/backend.jpg';
+  const imageMap: Record<string, string> = {
+    backend: 'backend',
+    frontend: 'frontend',
+    mobile: 'frontend',
+    devops: 'devops',
+    cloud: 'devops',
+    security: 'cybersecurity',
+    cybersecurity: 'cybersecurity',
+    ai: 'dataanalysis',
+    data: 'dataanalysis',
+    dataanalysis: 'dataanalysis',
+    drinks: 'drinks',
+    culture: 'culture',
+    film: 'film',
+    food: 'food',
+    music: 'music',
+    travel: 'travel',
+  };
+  const file = imageMap[normalized] ?? 'backend';
+  return `/images/categoryImages/${file}.jpg`;
 }

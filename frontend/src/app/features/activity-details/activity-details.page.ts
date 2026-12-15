@@ -56,7 +56,7 @@ import { IconComponent } from '../../shared/ui/icon/icon.component';
             />
             <div
               class="absolute inset-0"
-              style="background: linear-gradient(180deg, rgba(11,13,18,0.28) 0%, rgba(11,13,18,0.86) 100%)"
+              style="background: linear-gradient(180deg, rgba(11,13,18,0.42) 0%, rgba(11,13,18,0.82) 55%, rgba(11,13,18,0.95) 100%)"
             ></div>
 
             <div class="absolute inset-x-0 bottom-0 p-6 sm:p-8">
@@ -568,8 +568,49 @@ export class ActivityDetailsPageComponent implements OnDestroy {
     this.mutating.set(true);
     try {
       const msg = await firstValueFrom(this.api.attend(ev.id));
+      const user = this.auth.user();
+      if (user) {
+        this.activity.update((prev) => {
+          if (!prev) return prev;
+          if (prev.hostUsername === user.username) {
+            return { ...prev, isCancelled: !prev.isCancelled };
+          }
+          const alreadyGoing = prev.attendees.some((a) => a.username === user.username);
+          if (alreadyGoing) {
+            return {
+              ...prev,
+              attendees: prev.attendees.filter((a) => a.username !== user.username),
+            };
+          }
+          const isFull = Boolean(prev.maxCapacity && prev.attendees.length >= prev.maxCapacity);
+          if (isFull) {
+            const nextWaitlisted = !prev.isWaitlisted;
+            return {
+              ...prev,
+              isWaitlisted: nextWaitlisted,
+              waitlistCount: Math.max(0, (prev.waitlistCount ?? 0) + (nextWaitlisted ? 1 : -1)),
+            };
+          }
+          return {
+            ...prev,
+            attendees: [
+              ...prev.attendees,
+              {
+                username: user.username,
+                displayName: user.displayName,
+                image: user.image ?? null,
+                isHost: false,
+                following: false,
+                followersCount: 0,
+                followingCount: 0,
+              },
+            ],
+          };
+        });
+      }
       toastMessage(this.toast, msg || 'Attendance updated.');
-      await this.loadDetails(ev.id);
+      const fresh = await firstValueFrom(this.api.details(ev.id));
+      this.activity.set(fresh);
     } catch {
       this.toast.error('Could not update attendance. Please try again.');
     } finally {

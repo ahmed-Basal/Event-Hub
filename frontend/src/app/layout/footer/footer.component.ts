@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthStore } from '../../core/auth/auth.store';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 
 @Component({
@@ -29,11 +30,19 @@ import { IconComponent } from '../../shared/ui/icon/icon.component';
         <div class="flex flex-wrap items-center gap-6 text-xs font-semibold" style="color: var(--dm-text-secondary)">
           <a routerLink="/activities" class="transition hover:opacity-80">Discover</a>
           <a routerLink="/tickets" class="transition hover:opacity-80">Ticket Wallet</a>
-          <a routerLink="/create-activity" class="transition hover:opacity-80">Host Event</a>
-          <a routerLink="/login" class="transition hover:opacity-80">Sign In</a>
+          @if (auth.isOrganizer()) {
+            <a routerLink="/create-activity" class="transition hover:opacity-80">Host Event</a>
+          }
+          @if (auth.user(); as user) {
+            <a [routerLink]="['/profiles', user.username]" class="transition hover:opacity-80">My Profile</a>
+          } @else {
+            <a routerLink="/login" class="transition hover:opacity-80">Sign In</a>
+          }
         </div>
       </div>
     </footer>
   `,
 })
-export class FooterComponent {}
+export class FooterComponent {
+  readonly auth = inject(AuthStore);
+}

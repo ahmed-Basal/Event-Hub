@@ -44,10 +44,26 @@ public sealed class GetActivityListEndpoint(
 
         if (!string.IsNullOrWhiteSpace(req.Category) && !req.Category.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
-            var escapedCategory = ActivitySearchHelper.EscapeLikePattern(req.Category);
-            query = isNpgsql
-                ? query.Where(a => EF.Functions.ILike(a.Category, escapedCategory, @"\"))
-                : query.Where(a => a.Category == req.Category.Trim());
+            var normalizedCat = req.Category.Trim().ToLowerInvariant();
+            if (normalizedCat is "security" or "cybersecurity")
+            {
+                query = isNpgsql
+                    ? query.Where(a => EF.Functions.ILike(a.Category, "security") || EF.Functions.ILike(a.Category, "cybersecurity"))
+                    : query.Where(a => a.Category == "security" || a.Category == "cybersecurity");
+            }
+            else if (normalizedCat is "data" or "dataanalysis")
+            {
+                query = isNpgsql
+                    ? query.Where(a => EF.Functions.ILike(a.Category, "data") || EF.Functions.ILike(a.Category, "dataanalysis"))
+                    : query.Where(a => a.Category == "data" || a.Category == "dataanalysis");
+            }
+            else
+            {
+                var escapedCategory = ActivitySearchHelper.EscapeLikePattern(req.Category);
+                query = isNpgsql
+                    ? query.Where(a => EF.Functions.ILike(a.Category, escapedCategory, @"\"))
+                    : query.Where(a => a.Category == req.Category.Trim());
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(req.Status) && req.Status.Equals("hosting", StringComparison.OrdinalIgnoreCase))

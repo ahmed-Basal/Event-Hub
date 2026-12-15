@@ -39,18 +39,18 @@ type ActivityPredicate = 'future' | 'past' | 'hosting';
 
           <div class="px-6 pb-6 sm:px-8">
             <div class="-mt-12 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-              <div class="flex items-end gap-4">
+              <div class="flex min-w-0 items-end gap-4">
                 <img
                   [src]="user.image || '/images/user.png'"
                   [alt]="user.displayName"
-                  class="h-24 w-24 rounded-2xl border-4 object-cover shadow-lg"
+                  class="h-20 w-20 shrink-0 rounded-2xl border-4 object-cover shadow-lg sm:h-24 sm:w-24"
                   style="border-color: var(--dm-surface)"
                 />
-                <div class="pb-1">
-                  <h1 class="font-display text-2xl font-extrabold" style="color: var(--dm-text)">
+                <div class="min-w-0 flex-1 pb-1">
+                  <h1 class="font-display break-words text-xl font-extrabold sm:text-2xl" style="color: var(--dm-text)">
                     {{ user.displayName }}
                   </h1>
-                  <p class="font-mono text-xs" style="color: var(--dm-text-muted)">
+                  <p class="break-all font-mono text-xs" style="color: var(--dm-text-muted)">
                     &#64;{{ user.username }}
                   </p>
                 </div>
