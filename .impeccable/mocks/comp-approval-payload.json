@@ -1,0 +1,76 @@
+{
+  "title": "Approve DevMeet — Alphabet Storm Composition",
+  "question": "Pick which Alphabet Storm composition should become the north-star design for our Angular 22 DevMeet app.",
+  "options": [
+    {
+      "id": "comp-1",
+      "label": "Comp 1 — Editorial Left Rail & 4-Cell Dispatch",
+      "kicker": "OPTION 1",
+      "lineage": "Alphabet Storm gallery-grade left navigation rail + open monumental typographic weather field",
+      "thesis": "Fixed left rail with live platform telemetry beside an open white paper canvas and 4-column live meetup strip.",
+      "palette": [
+        "#FFFFFF",
+        "#0A0A0A",
+        "#C0C5CC",
+        "#8E949B",
+        "#E6E8EB"
+      ],
+      "materials": [
+        "matte paper fiber",
+        "smooth matte storm ink",
+        "metallic silver sheen",
+        "1px structural hairlines"
+      ],
+      "viewport": "Left 130px nav rail (DM monogram, routes, live telemetry, Light/Dark toggle) + monumental BUILDERS / GATHER / LIVE dispersing display field + inline search/CTAs + 4-column structured bottom dispatch strip.",
+      "risk": "Left rail narrows wide tables slightly on smaller laptops unless gracefully collapsible.",
+      "comp": ".impeccable/mocks/comp-1.png"
+    },
+    {
+      "id": "comp-2",
+      "label": "Comp 2 — Full-Bleed Storm Masthead & Schedule Split",
+      "kicker": "OPTION 2",
+      "lineage": "Alphabet Storm full-width typographic front paired with an operational asymmetric schedule index",
+      "thesis": "Razor-thin top nav and full-width dispersing CODE MEETS IN PERSON masthead above an integrated search/track command bar and asymmetric flagship + live index.",
+      "palette": [
+        "#FFFFFF",
+        "#0A0A0A",
+        "#C0C5CC",
+        "#8E949B",
+        "#E6E8EB"
+      ],
+      "materials": [
+        "matte paper fiber",
+        "smooth matte storm ink",
+        "metallic silver flash",
+        "1px structural rules"
+      ],
+      "viewport": "52px top bar + full-width monumental masthead + horizontal search/track filter command bar + 45/55 split showing flagship photo card beside 4-row live schedule index.",
+      "risk": "Dense operational split below the fold demands careful spacing so it stays effortless to scan.",
+      "comp": ".impeccable/mocks/comp-2.png"
+    },
+    {
+      "id": "comp-3",
+      "label": "Comp 3 — Split Storm Ink / Matte Paper Front",
+      "kicker": "OPTION 3",
+      "lineage": "Maximum Ink-vs-Paper material contrast bridging dark storm mass and open white paper across a live glyph seam",
+      "thesis": "42% solid matte black Storm Ink anchor breaking typography across the vertical seam onto a 58% pure white live meetup feed and search rail.",
+      "palette": [
+        "#0A0A0A",
+        "#FFFFFF",
+        "#C0C5CC",
+        "#8E949B",
+        "#E6E8EB"
+      ],
+      "materials": [
+        "smooth matte storm ink",
+        "matte paper fiber",
+        "metallic silver glyphs",
+        "1px mist card frames"
+      ],
+      "viewport": "Left 42% matte obsidian ink column with monumental white dispersing display type and primary CTAs; right 58% pure white paper column with top nav, search/chips, flagship card, and 2x2 upcoming grid.",
+      "risk": "Strong 42/58 split works best on Home/Auth and transitions to a clean top-bar layout on wide data-heavy routes (Map, Admin).",
+      "comp": ".impeccable/mocks/comp-3.png"
+    }
+  ],
+  "steer": true
+}

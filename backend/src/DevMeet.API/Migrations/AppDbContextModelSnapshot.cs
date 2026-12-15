@@ -114,6 +114,15 @@ namespace DevMeet.API.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
+                    b.HasIndex("Price", "Date")
+                        .HasDatabaseName("IX_Activities_Price_Date");
+
+                    b.HasIndex("City", "Category", "Date")
+                        .HasDatabaseName("IX_Activities_City_Category_Date");
+
+                    b.HasIndex("IsCancelled", "Date", "Id")
+                        .HasDatabaseName("IX_Activities_IsCancelled_Date_Id");
+
                     b.ToTable("Activities", (string)null);
                 });
 
@@ -360,6 +369,58 @@ namespace DevMeet.API.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("UserPushTokens", (string)null);
+                });
+
+            modelBuilder.Entity("DevMeet.API.Features.Outbox.OutboxMessage", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset?>("DeadLetteredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTimeOffset?>("LockedUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("NextRetryAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ProcessedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeadLetteredAtUtc")
+                        .HasDatabaseName("IX_OutboxMessages_DeadLetteredAtUtc");
+
+                    b.HasIndex("ProcessedAtUtc", "DeadLetteredAtUtc", "NextRetryAtUtc", "OccurredAtUtc")
+                        .HasDatabaseName("IX_OutboxMessages_Pending");
+
+                    b.ToTable("OutboxMessages", (string)null);
                 });
 
             modelBuilder.Entity("DevMeet.API.Features.Payments.IdempotencyRecord", b =>

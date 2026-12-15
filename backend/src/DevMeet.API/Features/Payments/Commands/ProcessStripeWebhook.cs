@@ -1,6 +1,5 @@
 using DevMeet.API.Features.Activities;
-using DevMeet.API.Features.Identity;
-using DevMeet.API.Features.Notifications;
+using DevMeet.API.Features.Outbox;
 using DevMeet.API.Shared;
 using DevMeet.API.Shared.Extensions;
 using FastEndpoints;
@@ -16,9 +15,8 @@ public sealed record StripeWebhookResponse(bool Received, bool Duplicate = false
 public sealed class ProcessStripeWebhookEndpoint(
     AppDbContext db,
     IPaymentService paymentService,
-    INotificationService notifications,
-    IEmailDispatcher emailDispatcher,
-    IWaitlistPromotionNotifier waitlistNotifier,
+    IOutboxStager outboxStager,
+    IOutboxProcessor outboxProcessor,
     IOutputCacheStore outputCache,
     ILogger<ProcessStripeWebhookEndpoint> logger,
     DevMeetMetrics? metrics = null)
@@ -113,6 +111,14 @@ public sealed class ProcessStripeWebhookEndpoint(
                         order.MarkPaid(parsed.PaymentIntentId);
                         fulfilledOrder = order;
                         fulfilledActivity = await TicketFulfillment.ApplyPaidOrderToActivityAsync(db, order, ct);
+                        outboxStager.Stage(
+                            OutboxEventTypes.TicketPaid,
+                            new TicketPaidOutboxPayload(
+                                order.Id,
+                                order.ActivityId,
+                                fulfilledActivity?.Title ?? "DevMeet Event",
+                                order.UserId,
+                                order.CheckInCode));
                     }
                     else if (order is not null && order.Status == PaymentStatus.Failed)
                     {
@@ -146,6 +152,14 @@ public sealed class ProcessStripeWebhookEndpoint(
                         order.MarkRefunded();
                         refundedOrder = order;
                         (refundedActivity, promotedUserId) = await TicketFulfillment.ApplyRefundedOrderToActivityAsync(db, order, ct);
+                        outboxStager.Stage(
+                            OutboxEventTypes.TicketRefunded,
+                            new TicketRefundedOutboxPayload(
+                                order.Id,
+                                order.ActivityId,
+                                refundedActivity?.Title ?? "DevMeet Event",
+                                order.UserId,
+                                promotedUserId));
                     }
                     break;
                 }
@@ -195,15 +209,13 @@ public sealed class ProcessStripeWebhookEndpoint(
         if (fulfilledOrder is not null)
         {
             metrics?.RecordPaymentOutcome("paid");
-            await TicketFulfillment.SendPaidOrderSideEffectsAsync(
-                db, fulfilledOrder, fulfilledActivity, notifications, emailDispatcher, ct);
+            await outboxProcessor.TryDispatchNowAsync(ct);
             await outputCache.EvictByTagAsync("activities", ct);
         }
         else if (refundedOrder is not null)
         {
             metrics?.RecordPaymentOutcome("refunded");
-            await TicketFulfillment.SendRefundedOrderSideEffectsAsync(
-                refundedOrder, refundedActivity, promotedUserId, notifications, waitlistNotifier, ct);
+            await outboxProcessor.TryDispatchNowAsync(ct);
             await outputCache.EvictByTagAsync("activities", ct);
         }
 

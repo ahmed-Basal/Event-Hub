@@ -42,11 +42,14 @@
     │           ├── Diagnostics/             # Queries/DiagnosticsEndpoints.cs (filtered out outside Development)
     │           ├── Identity/                # AppUser.cs, KeycloakAuth.cs (Clerk + Keycloak JWT), UserRoleCache, EmailService, Commands/ & Queries/
     │           ├── Notifications/           # Notification.cs, NotificationService (Redis + local SSE Broker), Commands/ & Queries/
+    │           ├── Outbox/                  # OutboxMessage.cs, OutboxProcessor (SKIP LOCKED / UPDLOCK), BackgroundService & Admin Replay
     │           ├── Payments/                # TicketOrder.cs, StripePaymentService (Stripe + Sandbox), TicketFulfillment, Commands/ & Queries/
-    │           └── Profiles/                # ProfileEntities.cs (Photo + StoredPhoto), PhotoAccessor, Commands/ & Queries/
+    │           └── Profiles/                # ProfileEntities.cs (Photo + StoredPhoto), PhotoAccessor (Azure Blob / Cloudinary / DB fallback), Commands/ & Queries/
     └── tests/
-        ├── Core.Tests/                      # 50 Unit, Concurrency/Locking, Security/Reliability & ArchitectureFitnessTests
+        ├── Core.Tests/                      # 127 Unit, Concurrency, Outbox, Query/Cursor, Resilience, Azure & ArchitectureFitnessTests
         └── Integration.Tests/               # PostgreSQL 17 Testcontainers migrations + WebApplicationFactory endpoint tests
+├── infra/                                   # Azure Bicep IaC (main.bicep: App Services, Azure SQL Free Offer, Managed Identity, Key Vault, Blob, App Insights)
+└── load-tests/                              # Reproducible k6 ticket-rush/search benchmarks + 50k-row SQL EXPLAIN ANALYZE suite
 ```
 
 ---
@@ -74,16 +77,20 @@
 
 4. **Graceful Degradation for Zero-Cost Cloud Deployments (Azure Free Tier):**
    - **Redis Optionality:** When `ConnectionStrings:Redis` is present, DistributedCache, OutputCache, SignalR, and SSE Pub/Sub share a single `IConnectionMultiplexer` (`AbortOnConnectFail = false`). When absent (e.g., Azure `F1 Free`), real-time auth falls back to time-limited ASP.NET Data Protection (`dp_*`) tickets persisted in SQL (`DataProtectionKeys`) and local bounded `Channel<NotificationDto>` delivery.
-   - **Storage Optionality:** When Cloudinary credentials are absent, uploaded photos are magic-byte verified (JPG/PNG/WebP, max 5 MB) and persisted in `StoredPhotos`.
+   - **Storage Optionality:** When Azure Blob Storage (`AzureBlobStorage`) and Cloudinary credentials are absent, uploaded photos are magic-byte verified (JPG/PNG/WebP, max 5 MB) and persisted in `StoredPhotos`. When `AzureBlobStorage:ServiceUri` is configured, uploads authenticate via `DefaultAzureCredential` (Managed Identity).
    - **Cold-Start SSR Resilience:** `serverFetch.ts` enforces a 15-second `AbortSignal.timeout` so Azure `F1` / SQL `AutoPause` cold starts degrade smoothly to client-side hydration rather than returning HTTP 500.
 
 5. **Backend ↔ Frontend Contract Sync (`openapi-typescript`):**
    - `dotnet run --project backend/src/DevMeet.API/DevMeet.API.csproj -- --export-openapi openapi.v1.json` generates the OpenAPI contract offline without DB/Redis dependencies.
    - `npm run generate:api-types` in `frontend/` compiles `src/core/api/schema.d.ts` directly from the OpenAPI spec.
 
-6. **Security & Dual Identity Providers:**
+6. **Security, Resilience, Rate Limiting & Telemetry:**
    - Next.js BFF supports both **Keycloak 26.1** (AES-256-GCM encrypted `HttpOnly` cookie `devmeet_session` + PKCE) and **Clerk** (server-side `auth().getToken()`), enforcing CSRF origin checks, proxy route allowlisting, 10 MB payload caps, and Server Component RBAC guards.
-   - `DevMeetMetrics` (`Meter("DevMeet")`) instruments ticket orders, activities, payments, notifications, and external dependency calls for Prometheus & Grafana.
+   - `DevMeetMetrics` (`Meter("DevMeet")`) instruments ticket orders, activities, payments, notifications, external dependency calls, outbox lifecycle, slow DB queries, circuit breaker transitions, and rate-limit rejections for Prometheus & Grafana.
+   - **Polly v8 (`ResilienceExtensions`):** External HTTP clients (`Brevo`, `ExpoPush`) use `AddStandardResilienceHandler` (circuit breakers, exponential backoff with jitter, and per-attempt/total timeouts).
+   - **Distributed Rate Limiting (`DistributedRateLimiting`):** Atomic Redis Lua sliding-window script (`auth`, `checkout`, `upload`, `global` policies) emitting `X-RateLimit-*` headers with automatic in-memory fallback.
+   - **Transactional Outbox & Query Optimization:** Side effects stage in `OutboxMessages` inside DB transactions and dispatch via `SKIP LOCKED` / `UPDLOCK, READPAST` with exponential backoff and Admin dead-letter replay; `GetActivityList` uses projection-first hydration, PostgreSQL `tsvector` + GIN search, keyset cursor pagination, and `SlowQueryDbCommandInterceptor`.
+   - **Azure Cloud-Native Extensions:** Optional **Azure Key Vault** configuration provider (`DefaultAzureCredential`), **Azure Monitor / Application Insights** OpenTelemetry trace & metric exporter (`APPLICATIONINSIGHTS_CONNECTION_STRING`), and **Azure Bicep** IaC (`infra/main.bicep`).
 
 ---
 
@@ -92,8 +99,9 @@
 - **Storage & Dashboard:** Hangfire persists jobs in the configured database (`hangfire` schema via `Hangfire.PostgreSql` or `Hangfire.SqlServer`) with dashboard at `/hangfire` (open in Development, restricted to `Admin` role or constant-time Basic Auth in Production).
 - **Queues:** `critical` → `default` → `maintenance`.
 - **Active Jobs:**
-  1. `SendEmailJob` (`critical`, fire-and-forget, 3 retries): Ticket confirmation emails with `CheckInCode` & waitlist promotion emails via Resend (HTML-encoded).
+  1. `SendEmailJob` (`critical`, fire-and-forget, 3 retries): Ticket confirmation emails with `CheckInCode` & waitlist promotion emails via Brevo / SMTP (HTML-encoded).
   2. `ExpireStalePendingOrdersJob` (`default`, `*/15 * * * *`): Set-based `ExecuteUpdateAsync` expiring `Pending` ticket orders older than 35 minutes (releasing seats held past Stripe's 30m checkout window).
   3. `SendUpcomingActivityRemindersJob` (`default`, `0 * * * *`): Batch-limited, concurrency-locked (`[DisableConcurrentExecution]`) job that atomically claims activities (`ReminderSentAtUtc == null`) before sending 24-hour reminders.
   4. `CleanupPaymentRecordsJob` (`maintenance`, `0 */6 * * *`): Removes expired `IdempotencyRecords` and `ProcessedWebhookEvents` > 90 days.
   5. `CleanupOldNotificationsJob` (`maintenance`, `0 4 * * *`): Removes read `Notifications` > 60 days.
+  6. `CleanupOutboxMessagesJob` (`maintenance`, `0 3 * * *`): Removes processed `OutboxMessages` > 14 days.

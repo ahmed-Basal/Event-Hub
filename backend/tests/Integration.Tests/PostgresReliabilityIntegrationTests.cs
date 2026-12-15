@@ -1,5 +1,6 @@
 using DevMeet.API;
 using DevMeet.API.Features.Activities;
+using DevMeet.API.Features.Outbox;
 using DevMeet.API.Features.Payments;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -116,6 +117,76 @@ public sealed class PostgresReliabilityIntegrationTests : IAsyncLifetime
 
             Assert.Contains(act.Attendees, a => a.UserId == "user-3");
             Assert.Empty(act.Waitlist);
+        }
+    }
+
+    [Fact]
+    public async Task OutboxMessages_SkipLocked_ShouldPreventDoubleClaimAcrossConcurrentTransactions()
+    {
+        var corr = $"corr-{Guid.NewGuid():N}";
+        await using (var dbSeed = CreateDbContext())
+        {
+            dbSeed.OutboxMessages.Add(OutboxMessage.Create(OutboxEventTypes.TicketPaid, "{\"orderId\":\"o1\"}", corr));
+            dbSeed.OutboxMessages.Add(OutboxMessage.Create(OutboxEventTypes.TicketPaid, "{\"orderId\":\"o2\"}", corr));
+            await dbSeed.SaveChangesAsync();
+        }
+
+        await using var db1 = CreateDbContext();
+        await using var db2 = CreateDbContext();
+
+        await using var tx1 = await db1.Database.BeginTransactionAsync();
+        var utcNow = DateTimeOffset.UtcNow;
+
+        var claim1 = await db1.OutboxMessages
+            .FromSqlInterpolated($"""
+                SELECT * FROM "OutboxMessages"
+                WHERE "ProcessedAtUtc" IS NULL AND "CorrelationId" = {corr}
+                ORDER BY "OccurredAtUtc" ASC
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+                """)
+            .ToListAsync();
+
+        await using var tx2 = await db2.Database.BeginTransactionAsync();
+        var claim2 = await db2.OutboxMessages
+            .FromSqlInterpolated($"""
+                SELECT * FROM "OutboxMessages"
+                WHERE "ProcessedAtUtc" IS NULL AND "CorrelationId" = {corr}
+                ORDER BY "OccurredAtUtc" ASC
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+                """)
+            .ToListAsync();
+
+        Assert.Single(claim1);
+        Assert.Single(claim2);
+        Assert.NotEqual(claim1[0].Id, claim2[0].Id);
+
+        await tx1.RollbackAsync();
+        await tx2.RollbackAsync();
+    }
+
+    [Fact]
+    public async Task Activities_GinFullTextSearch_And_KeysetSeek_ShouldWorkOnPostgres()
+    {
+        var baseDate = DateTimeOffset.UtcNow.AddDays(10);
+        await using (var db = CreateDbContext())
+        {
+            db.Activities.Add(Activity.Create("Cairo Distributed Systems", "Deep dive on outbox", "backend", baseDate, "Cairo", "Greek Campus", 30.04, 31.23, id: $"fts-1-{Guid.NewGuid():N}"));
+            db.Activities.Add(Activity.Create("Alexandria Frontend", "React 19 workshop", "frontend", baseDate.AddHours(1), "Alexandria", "Bibliotheca", 31.20, 29.91, id: $"fts-2-{Guid.NewGuid():N}"));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDbContext())
+        {
+            var tsQuery = ActivitySearchHelper.BuildPrefixTsQuery("Cairo distributed")!;
+            var matches = await db.Activities.AsNoTracking()
+                .Where(a => EF.Functions.ToTsVector("simple", a.Title + " " + a.Description + " " + a.City + " " + a.Venue + " " + a.Category)
+                    .Matches(EF.Functions.ToTsQuery("simple", tsQuery)))
+                .ToListAsync();
+
+            Assert.Contains(matches, a => a.Title == "Cairo Distributed Systems");
+            Assert.DoesNotContain(matches, a => a.Title == "Alexandria Frontend");
         }
     }
 }

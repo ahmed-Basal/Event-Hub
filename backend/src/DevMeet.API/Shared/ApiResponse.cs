@@ -17,4 +17,10 @@ public sealed record ApiResponse<T>(
         => new(code, false, message, default, null, errors);
 }
 
-public sealed record PaginationMeta(int CurrentPage, int PageSize, int TotalCount, int TotalPages);
+public sealed record PaginationMeta(
+    int CurrentPage,
+    int PageSize,
+    int TotalCount,
+    int TotalPages,
+    string? NextCursor = null,
+    bool HasMore = false);

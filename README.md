@@ -31,7 +31,7 @@
   <a href="https://expo.dev/"><img src="docs/assets/badges/expo.svg" alt="Expo React Native" /></a>
   <a href="https://www.postgresql.org/"><img src="docs/assets/badges/database.svg" alt="PostgreSQL and Azure SQL" /></a>
   <a href="https://redis.io/"><img src="docs/assets/badges/redis.svg" alt="Redis 7" /></a>
-  <img src="docs/assets/badges/tests.svg" alt="142 Automated Tests Passing" />
+  <img src="docs/assets/badges/tests.svg" alt="179 Automated Tests Passing" />
 </p>
 
 <p align="center">
@@ -88,7 +88,7 @@ Whether it is a 20-person backend workshop in Downtown Cairo, a React meetup in 
 
 ## Engineering Challenges & How They Were Solved
 
-Building a production-grade ticketing and community platform across both self-hosted Docker and a zero-cost Azure cloud environment surfaced seven concrete distributed-systems and infrastructure problems:
+Building a production-grade ticketing and community platform across both self-hosted Docker and a zero-cost Azure cloud environment surfaced ten concrete distributed-systems and infrastructure problems:
 
 | Engineering Challenge | Root Cause / Risk | Solution Implemented |
 | :--- | :--- | :--- |
@@ -98,7 +98,11 @@ Building a production-grade ticketing and community platform across both self-ho
 | **4. Dual Identity Provider (Keycloak + Clerk)** | Self-hosted deployments need OIDC Keycloak with zero browser JWTs; cloud demos need managed auth without running a dedicated Keycloak server. | Next.js BFF supports both **Clerk** (dark-themed, branded sign-in/up) and **Keycloak 26.1** (AES-256-GCM encrypted `HttpOnly` cookie `devmeet_session` + PKCE), mapped uniformly on `.NET 11` via `KeycloakClaimsTransformation` and `IUserRoleCache`. |
 | **5. Payment Integrity, Webhooks & Late Payments** | Duplicate webhook deliveries, abandoned checkout tabs holding seats indefinitely, payments arriving after order expiry, and safe demo checkout without live Stripe keys. | `ProcessedWebhookEvents` atomic PK dedup, deterministic Stripe `IdempotencyKey`s (`checkout:{orderId}`, `refund:{paymentIntentId}`), Hangfire `ExpireStalePendingOrdersJob` (35m cutoff), auto-refund on late paid webhooks, and `cs_sandbox_*` gated demo checkout. |
 | **6. Zero-JWT Real-Time (SignalR + SSE)** | Browser `EventSource` and WebSocket handshakes cannot attach custom `Authorization` headers, tempting developers to leak JWTs in query strings. | 30s single-use opaque tickets redeemed via Redis `StringGetDeleteAsync` / `IDistributedCache`, with Redis Pub/Sub & SignalR backplane for multi-instance scale and automatic DataProtection/in-memory fallback. |
-| **7. Architecture Drift & Verification** | Vertical Slice codebases erode into spaghetti dependencies when shared helpers import feature types or endpoints leak EF entities. | Automated xUnit `ArchitectureFitnessTests` enforcing slice namespaces, DTO boundaries, and `Shared` isolation—paired with 50 `Core.Tests`, Testcontainers Postgres integration tests, and 15 Playwright E2E tests (including live Azure smoke checks). |
+| **7. Architecture Drift & Verification** | Vertical Slice codebases erode into spaghetti dependencies when shared helpers import feature types or endpoints leak EF entities. | Automated xUnit `ArchitectureFitnessTests` enforcing slice namespaces, DTO boundaries, and `Shared` isolation—paired with `Core.Tests` (118 tests), Testcontainers Postgres integration tests, and 15 Playwright E2E tests. |
+| **8. Dual-Write Reliability (Transactional Outbox)** | Writing to the DB and then sending emails/notifications outside the transaction risks lost side effects on process crash or transient failures. | Transactional Outbox (`OutboxMessages`) staged inside the same DB transaction, claimed with `FOR UPDATE SKIP LOCKED` / `UPDLOCK, READPAST`, exponential backoff retries, Dead-Letter Queue, and Admin replay endpoints. |
+| **9. Query Performance & Full-Text Search** | Outer `.Include(Attendees/Waitlist)`, `ToLower()`, leading-wildcard `ILike`, and deep `OFFSET` scans degrade linearly at scale. | Projection-first queries (targeted hydration only for paged IDs), PostgreSQL `tsvector` + GIN full-text search, keyset cursor pagination (`NextCursor`), composite indexes, and `SlowQueryDbCommandInterceptor`. |
+| **10. External Resilience & Distributed Rate Limiting** | Unprotected HTTP calls to email/push providers can cascade failures, while in-memory rate limiters drift across scaled instances. | Polly v8 HTTP resilience pipelines (`AddStandardResilienceHandler` circuit breakers + jittered retries) for Brevo & Expo Push, plus Redis Lua sliding-window rate limiting (`auth`, `checkout`, `upload`, `global`) with in-memory fallback. |
+| **11. Azure Cloud-Native & Zero-Secret Infra** | Manual portal setup and plaintext secrets don't scale, while storing uploaded media in SQL bloats database storage. | **Azure Key Vault** + **Managed Identity** (`DefaultAzureCredential`), **Azure Blob Storage** (with Cloudinary/DB fallback), **Azure Monitor / Application Insights** OTel exporter, and **Azure Bicep** IaC (`infra/main.bicep`) with cost-capped guardrails. |
 
 <details>
 <summary><strong>▸ Deep Dive 1: Race Conditions, Advisory Locks & Optimistic Concurrency</strong></summary>
@@ -160,6 +164,15 @@ Running a full-stack `.NET 11` + `Next.js 15` + `SQL Server` app at **$0.00/mont
 
 </details>
 
+<details>
+<summary><strong>▸ Deep Dive 6: Transactional Outbox, Query Optimization, Resilience & Distributed Rate Limiting</strong></summary>
+
+- **Transactional Outbox (`Features/Outbox/`):** `ProcessStripeWebhook`, `SandboxCompleteOrder`, `RefundOrder`, and `UpdateAttendance` stage typed `OutboxMessage` rows inside the same EF Core transaction as domain state changes. `OutboxBackgroundService` claims batches safely across instances via `FOR UPDATE SKIP LOCKED` (PostgreSQL) or `WITH (UPDLOCK, READPAST, ROWLOCK)` (SQL Server), applies exponential backoff (`2^n * 10s`), moves exhausted messages to Dead-Letter after 5 attempts, and exposes Admin inspection/replay (`GET /api/admin/outbox`, `POST /api/admin/outbox/{id}/replay`).
+- **Query Optimization, GIN Full-Text Search & Keyset Pagination (`Features/Activities/Queries/GetActivityList.cs`):** Removes outer `Include(Attendees/Waitlist)` joins in favor of targeted hydration for only the paged IDs, replaces index-breaking `ToLower()` calls, uses PostgreSQL `tsvector` + GIN index (`IX_Activities_SearchVector`) for search, supports opaque Base64Url keyset cursors (`?cursor=...`), and logs slow commands via `SlowQueryDbCommandInterceptor` (`Database:SlowQueryThresholdMs`, default `200ms`).
+- **Polly v8 Resilience & Redis Lua Rate Limiting (`Shared/Extensions/ResilienceExtensions.cs`, `DistributedRateLimiting.cs`):** Protects `Brevo` and `ExpoPush` `HttpClient`s with circuit breakers, exponential jittered retries, and per-attempt timeouts. Enforces sliding-window policies (`auth`, `checkout`, `upload`, `global`) via an atomic Redis Lua sorted-set script (`X-RateLimit-*` headers) with automatic in-memory fallback when Redis is absent.
+
+</details>
+
 ---
 
 ## Azure Cloud Deployment ($0/mo Free Architecture)
@@ -177,6 +190,7 @@ flowchart LR
     MOB -->|Bearer JWT + SignalR| API
     API -->|sp_getapplock + EF Core| SQL[("Azure SQL Serverless Free Offer<br/>devmeet-sql-in26 / devmeetdb<br/>AutoPause 60m · Local Backup")]
     API -.->|Optional| EXT["Stripe / Brevo / Cloudinary"]
+    API -.->|Managed Identity| AZN["Azure Key Vault / Blob Storage / App Insights"]
 ```
 
 ### Azure Resources & Zero-Cost Guardrails (`devmeet-azure-rg`)
@@ -228,6 +242,8 @@ flowchart LR
 | `SESSION_SECRET` | `<32-byte-base64-secret>` | AES-256-GCM fallback BFF cookie encryption key |
 
 </details>
+
+> **Infrastructure as Code (Bicep):** A complete repeatable template for this topology—including optional **Managed Identity + Key Vault**, **Azure Blob Storage**, and **Application Insights**—is available at [`infra/main.bicep`](infra/main.bicep) ([infra/README.md](infra/README.md)).
 
 ### Step-by-Step Azure Provisioning & OneDeploy Guide
 
@@ -433,11 +449,11 @@ flowchart LR
     BFF -->|Bearer JWT / Opaque Ticket| API[.NET 11 Vertical Slice API]
     API --> DB[(PostgreSQL 17 or Azure SQL)]
     API -.->|Optional Scale-Out| RD[(Redis 7)]
-    API --> EXT[Stripe / Resend / Cloudinary]
+    API --> EXT[Stripe / Brevo / Cloudinary]
     API -.->|Self-Hosted Telemetry| OTL[OTel Collector → Seq / Jaeger / Prometheus / Grafana]
 ```
 
-**Backend (`backend/src/DevMeet.API`)** uses **Zero-Layer Vertical Slice Architecture** across 9 self-contained feature folders (`Activities`, `Admin`, `Audit`, `Comments`, `Diagnostics` [dev-only], `Identity`, `Notifications`, `Payments`, `Profiles`), each registering its own services and recurring jobs via `IFeatureInstaller` and `IRecurringJobRegistrar`.
+**Backend (`backend/src/DevMeet.API`)** uses **Zero-Layer Vertical Slice Architecture** across 10 self-contained feature folders (`Activities`, `Admin`, `Audit`, `Comments`, `Diagnostics` [dev-only], `Identity`, `Notifications`, `Outbox`, `Payments`, `Profiles`), each registering its own services and recurring jobs via `IFeatureInstaller` and `IRecurringJobRegistrar`.
 
 **Frontend (`frontend/src`)** uses a strict one-way modular layout (`app/ → modules/ → core/ & ui/`) with `error.tsx`/`global-error.tsx` boundaries and `openapi-typescript` generated contracts.
 
@@ -455,12 +471,13 @@ Hangfire persists jobs in the active database (`hangfire` schema) across 3 prior
 | `payments-expire-stale-orders` | `*/15 * * * *` (every 15m) | `default` | Uses set-based `ExecuteUpdateAsync` to expire `Pending` orders older than 35 minutes |
 | `payments-cleanup-records` | `0 */6 * * *` (every 6h) | `maintenance` | Purges expired `IdempotencyRecords` and `ProcessedWebhookEvents` older than 90 days |
 | `notifications-cleanup-old-read` | `0 4 * * *` (04:00 UTC) | `maintenance` | Deletes read `Notifications` older than 60 days |
+| `outbox-cleanup-processed` | `0 3 * * *` (03:00 UTC) | `maintenance` | Purges processed `OutboxMessages` older than 14 days |
 
 ### Telemetry & Custom Business Metrics (Docker Compose Stack)
 
 - **Seq (`:5341`)** — Structured Serilog JSON logs correlated with OpenTelemetry `TraceId`s
 - **Jaeger (`:16686`)** — Distributed trace waterfalls across `.NET 11`, `PostgreSQL`, `Redis`, and `Stripe`
-- **Prometheus (`:19090`) & Grafana (`:3001`)** — Scrapes `/metrics` with pre-provisioned dashboards (`api-overview`, `business-operations`, `dependencies-background`, `dotnet-runtime`) and `DevMeetMetrics` counters (`devmeet.ticket_orders.created`, `devmeet.activities.created`, `devmeet.activities.cancelled`, `devmeet.payments`, `devmeet.notifications.delivered`, `devmeet.dependency.calls`).
+- **Prometheus (`:19090`) & Grafana (`:3001`)** — Scrapes `/metrics` with pre-provisioned dashboards (`api-overview`, `business-operations`, `dependencies-background`, `dotnet-runtime`) and `DevMeetMetrics` counters (`devmeet.ticket_orders.created`, `devmeet.activities.created`, `devmeet.activities.cancelled`, `devmeet.payments`, `devmeet.notifications.delivered`, `devmeet.dependency.calls`, `devmeet.outbox.messages`, `devmeet.db.slow_queries`, `devmeet.resilience.circuit_breaker`, `devmeet.ratelimit.rejections`).
 
 ---
 
@@ -535,8 +552,13 @@ DevMeet Egypt includes a full-featured **Android & iOS** mobile application buil
 ## Testing & Verification
 
 ```bash
-# Backend unit, concurrency, security, reliability, demo-role, mobile & architecture fitness tests (90 tests)
+# Backend unit, concurrency, outbox, query/cursor, resilience, Azure & architecture fitness tests (127 tests)
 dotnet test backend/tests/Core.Tests/Core.Tests.csproj --configuration Release
+
+# Reproducible k6 Load Tests & 50k-Row PostgreSQL EXPLAIN ANALYZE Benchmarks (see load-tests/README.md)
+k6 run -e BASE_URL=http://localhost:8085 -e ACTIVITY_ID=act-dotnet-cairo -e VUS=300 -e AUTH_HEADER="Bearer <jwt>" load-tests/ticket-rush.js
+k6 run -e BASE_URL=http://localhost:8085 load-tests/search-benchmark.js
+psql "$DATABASE_URL" -f load-tests/seed-benchmark-data.sql
 
 # Mobile TypeScript check, 5-role Jest/RNTL test matrix (7 suites, 37 tests) & Web export
 cd mobile && npx tsc --noEmit && npm test -- --watchAll=false

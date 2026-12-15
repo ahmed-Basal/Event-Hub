@@ -1,0 +1,242 @@
+{
+  "title": "Choose DevMeet's New Visual World & Color System",
+  "question": "Select the visual world and color system for the Angular 22 DevMeet rebuild, or re-roll with a steer.",
+  "options": [
+    {
+      "id": "assigned",
+      "label": "Anodized Studio Deck",
+      "kicker": "THE ROLL",
+      "lineage": "Braun / Dieter Rams industrial studio instruments & machined anodized aluminum consoles",
+      "thesis": "Treat every technical meetup like a calibrated studio module on warm brushed mineral titanium (Light) and bead-blasted obsidian (Dark) with crisp signal orange.",
+      "palette": [
+        "#EAE8E3",
+        "#141517",
+        "#E55A1C",
+        "#1B8A5A"
+      ],
+      "materials": [
+        "brushed mineral titanium",
+        "bead-blasted obsidian",
+        "recessed instrument hairlines",
+        "tactile hardware switches"
+      ],
+      "viewport": "Top anodized rail with live Light/Dark switch; monumental headline and live meetup telemetry strip on the left paired with an interactive Flagship Meetup Module and immediate Reserve / Browse controls on the right, followed by a dense calibrated meetup bay grid.",
+      "risk": "Can feel overly clinical if typography and event photography are not balanced with generous warmth and breathing room.",
+      "raised": [
+        {
+          "from": "challenger-chromatophore",
+          "raise": "Event state changes (Open, Waitlist, Sold Out) shift the entire module's telemetry strip register visibly rather than hiding in a tiny pill."
+        },
+        {
+          "from": "challenger-alphabet-storm",
+          "raise": "Monumental typographic scale contrast for the opening headline and countdown/seat numerals."
+        },
+        {
+          "from": "challenger-zoot-handbill",
+          "raise": "Unmistakable billing-rank hierarchy placing the flagship upcoming session and primary reservation action first."
+        },
+        {
+          "from": "challenger-kinetic-sand",
+          "raise": "Tactile relief depth where active track filters and primary buttons lift crisply off the chassis."
+        },
+        {
+          "from": "challenger-darkroom",
+          "raise": "Deliberate sequential commit indicators on irreversible flows like ticket checkout, check-in, and admin refunds."
+        }
+      ],
+      "comp": ".impeccable/mocks/decision/assigned.png"
+    },
+    {
+      "id": "model-pick",
+      "label": "Swiss Transit Dispatch",
+      "kicker": "IMPECCABLE’S PICK",
+      "lineage": "SBB / Zurich architectural transit departure boards and Swiss International Typographic grids",
+      "thesis": "Organize engineering meetups like a precision departure board: warm alabaster daylight or rail-board charcoal with tabular schedules, deep cobalt actions, and signal vermilion seat alerts.",
+      "palette": [
+        "#F7F5F0",
+        "#111315",
+        "#E03E2D",
+        "#1B4965"
+      ],
+      "materials": [
+        "warm architectural alabaster",
+        "anodized departure charcoal",
+        "crisp 1px structural rules",
+        "tabular monospace schedule strips"
+      ],
+      "viewport": "Full-width precision header strip and live Departure Index hero displaying next departures, live seat counts, instant track filters, and a flagship event column with immediate Reserve action.",
+      "risk": "Familiar Swiss editorial-grid territory — highly effective and legible, though closer to what disciplined engineering tools often choose.",
+      "comp": ".impeccable/mocks/decision/model-pick.png"
+    },
+    {
+      "id": "challenger-jackfield",
+      "label": "Normalled Jackfield",
+      "verdict": "competitive",
+      "lineage": "Broadcast machine-room jackfield normalling schedules on unlit black glass with signal amber link rails",
+      "thesis": "Numbered meetup lanes (`01`–`08`) on unlit black glass where unbroken, cross-ticked, and gapped amber link lines encode live, waitlisted, and canceled sessions without noisy badges.",
+      "palette": [
+        "#0D0E10",
+        "#F59E0B",
+        "#26221C",
+        "#F4EFE6"
+      ],
+      "materials": [
+        "unlit black glass",
+        "signal amber hairline rules",
+        "solid inverted amber focal plate",
+        "SVG stroke-pattern state rails"
+      ],
+      "viewport": "Fixed left legend strip with numbered meetup lanes drifting beside an inverted solid amber flagship meetup plate and amber-framed event photography.",
+      "case": "Engineers immediately connect with machine-room lane schedules and stroke-encoded states; loses narrowly on bright Light-mode daylight warmth.",
+      "risk": "High-contrast dark-first grammar demands strict discipline when adapting to Light mode and multi-photo event cards.",
+      "comp": ".impeccable/mocks/decision/challenger-jackfield.png",
+      "hero": "https://impeccable.style/worlds/cards/operate-b-normalled-jackfield-hero.webp",
+      "board": "https://impeccable.style/worlds/cards/operate-b-normalled-jackfield.webp"
+    },
+    {
+      "id": "challenger-chromatophore",
+      "label": "Chromatophore Skin",
+      "verdict": "declined",
+      "lineage": "Bioluminescent cephalopod pigment-cell signaling textiles",
+      "thesis": "Living surface pigment waves that ripple across event cards as attendance changes.",
+      "palette": [
+        "#F3EBDD",
+        "#7C2D12",
+        "#0D9488",
+        "#1C1917"
+      ],
+      "materials": [
+        "mantle-cream ground",
+        "pigment grain",
+        "iridophore cyan-green flash"
+      ],
+      "viewport": "Organic rippled textile surface carrying floating session signals.",
+      "case": "Organic skin metaphors clash with software engineering meetups and dense admin operations.",
+      "risk": "Visual noise undermines tabular schedule scanning and checkout trust.",
+      "kept": "Full-strip surface state shifts when an event moves between Open, Waitlist, and Sold Out.",
+      "hero": "https://impeccable.style/worlds/cards/reefs-bioluminescent-nocturnal-chromatophore-skin-language-hero.webp"
+    },
+    {
+      "id": "challenger-alphabet-storm",
+      "label": "Alphabet Storm",
+      "verdict": "declined",
+      "lineage": "Monumental kinetic typography where letterforms behave as weather fronts",
+      "thesis": "Oversized storm-letter headlines breaking across stark white ground.",
+      "palette": [
+        "#FAFAFA",
+        "#09090B",
+        "#A1A1AA",
+        "#52525B"
+      ],
+      "materials": [
+        "paper white ground",
+        "monumental grotesk ink",
+        "silver flash"
+      ],
+      "viewport": "Full-bleed typographic weather front with scattered session words.",
+      "case": "Fragmenting text into weather hurts rapid event scanning, maps, and ticket pricing legibility.",
+      "risk": "Becomes an art installation rather than a functional meetup platform.",
+      "kept": "Monumental display-to-body scale contrast on the opening viewport.",
+      "hero": "https://impeccable.style/worlds/cards/dream-surreal-impossible-worlds-alphabet-storm-hero.webp"
+    },
+    {
+      "id": "challenger-zoot-handbill",
+      "label": "Zoot Handbill",
+      "verdict": "declined",
+      "lineage": "1940s two-ink letterpress dance-hall billing sheets",
+      "thesis": "Stacked letterpress billing caps in plum and ochre inside a scalloped border.",
+      "palette": [
+        "#F4EBD9",
+        "#4A1D4E",
+        "#C88A2E",
+        "#1F1815"
+      ],
+      "materials": [
+        "cream letterpress stock",
+        "plum & ochre flat inks",
+        "scalloped SVG border"
+      ],
+      "viewport": "Single stacked handbill sheet ranking meetups by billing importance.",
+      "case": "Retro dance-hall styling feels mismatched with modern developer meetups and dashboards.",
+      "risk": "Reads as a novelty costume across admin tables and live SignalR chat.",
+      "kept": "Unmistakable top-to-bottom billing hierarchy for the flagship meetup.",
+      "hero": "https://impeccable.style/worlds/cards/posters-covers-sleeves-pachuco-zoot-handbill-hero.webp"
+    },
+    {
+      "id": "challenger-kinetic-sand",
+      "label": "Kinetic Sand Glyphs",
+      "verdict": "declined",
+      "lineage": "Afrofuturist rotating sand-relief glyph tables lit in antique gold",
+      "thesis": "Concentric circular sand dials organizing tracks radially from a warm central sun.",
+      "palette": [
+        "#14110E",
+        "#D4AF37",
+        "#6B4423",
+        "#F5E6C8"
+      ],
+      "materials": [
+        "raised black sand relief",
+        "antique gold light",
+        "concentric dial rings"
+      ],
+      "viewport": "Central radial glyph dial surrounded by orbiting event nodes.",
+      "case": "Radial dial navigation impedes linear event scanning, calendar filtering, and map workflows.",
+      "risk": "Hard to adapt cleanly to dense admin KPIs and responsive mobile ticket lists.",
+      "kept": "Tactile raised-relief feedback on active filters and primary controls.",
+      "hero": "https://impeccable.style/worlds/cards/kinetic-sand-glyphs-hero.webp"
+    },
+    {
+      "id": "challenger-darkroom",
+      "label": "Darkroom Safelight Bay",
+      "verdict": "declined",
+      "lineage": "Analog photographic darkroom bathed in amber safelight with timed chemical stations",
+      "thesis": "Amber-washed monochrome trays staging meetups through sequential chemical baths.",
+      "palette": [
+        "#1A1105",
+        "#D97706",
+        "#92400E",
+        "#FEF3C7"
+      ],
+      "materials": [
+        "amber safelight wash",
+        "wet silver gelatin grays",
+        "enamel tray edges"
+      ],
+      "viewport": "Fixed station rail over amber-lit exposure strips of upcoming sessions.",
+      "case": "Monochrome safelight wash prevents clear semantic color coding and conflicts with Light-mode support.",
+      "risk": "Fatiguing for extended admin and Q&A reading sessions.",
+      "kept": "Deliberate sequential commit steps on irreversible payment and moderation actions.",
+      "hero": "https://impeccable.style/worlds/cards/signals-instruments-darkroom-safelight-bay-hero.webp"
+    }
+  ],
+  "reroll": {
+    "registers": [
+      "safer",
+      "bolder"
+    ]
+  },
+  "buildPath": {
+    "value": "comp",
+    "toggle": true
+  },
+  "canon": true,
+  "canonCard": {
+    "label": "Clean Modern Developer SaaS",
+    "thesis": "The contemporary developer event platform standard — crisp neutral surfaces, deep emerald/indigo accents, and balanced card hierarchy executed at high craft.",
+    "palette": [
+      "#FFFFFF",
+      "#0F172A",
+      "#4F46E5",
+      "#10B981"
+    ],
+    "materials": [
+      "clean matte surfaces",
+      "subtle hairline borders",
+      "high-contrast photography"
+    ],
+    "viewport": "Clean top navigation bar, focused hero value proposition with event search bar and primary CTA, followed by a 3-column responsive meetup card grid.",
+    "risk": "Indistinguishable from mainstream developer event platforms by design.",
+    "comp": ".impeccable/mocks/decision/canon.png"
+  },
+  "steer": true
+}

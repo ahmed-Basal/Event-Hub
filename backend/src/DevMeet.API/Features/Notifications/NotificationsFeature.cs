@@ -1,4 +1,5 @@
 using DevMeet.API.Shared;
+using DevMeet.API.Shared.Extensions;
 using Hangfire;
 
 namespace DevMeet.API.Features.Notifications;
@@ -13,7 +14,7 @@ public sealed class NotificationsFeature : IFeatureInstaller
             client.Timeout = TimeSpan.FromSeconds(5);
             client.DefaultRequestHeaders.Accept.Add(
                 new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
-        });
+        }).AddAppResilience("ExpoPush", TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15));
         services.AddScoped<IExpoPushSender, ExpoPushSender>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<CleanupOldNotificationsJob>();

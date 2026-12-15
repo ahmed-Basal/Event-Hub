@@ -94,6 +94,7 @@ if (exportIdx >= 0)
     var exportBuilder = WebApplication.CreateBuilder([]);
     exportBuilder.Configuration["ConnectionStrings:Redis"] = string.Empty;
     exportBuilder.Configuration["Hangfire:Enabled"] = "false";
+    exportBuilder.Configuration["Outbox:BackgroundWorkerEnabled"] = "false";
     exportBuilder.WebHost.UseUrls("http://127.0.0.1:0");
     exportBuilder.Logging.SetMinimumLevel(LogLevel.Warning);
 
@@ -105,6 +106,7 @@ if (exportIdx >= 0)
     exportBuilder.Services.AddHttpClient();
     exportBuilder.Services.AddMemoryCache();
     exportBuilder.Services.AddProblemDetails();
+    exportBuilder.Services.AddSingleton<DevMeetMetrics>();
     exportBuilder.Services.AddSingleton<IBackgroundJobScheduler, NoOpBackgroundJobScheduler>();
     exportBuilder.Services.AddApplicationFeatures(exportBuilder.Configuration);
     exportBuilder.Services.AddAppRedisAndCaching(exportBuilder.Configuration);
@@ -131,6 +133,7 @@ if (exportIdx >= 0)
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddAppAzureKeyVault();
 builder.AddSerilogLogging();
 
 builder.Services.AddOptions<ApiSettings>()
@@ -147,8 +150,12 @@ if (!string.IsNullOrWhiteSpace(connectionString))
     builder.Configuration["ConnectionStrings:DefaultConnection"] = connectionString;
 }
 
-builder.Services.AddDbContext<AppDbContext>(options =>
+builder.Services.AddSingleton<SlowQueryDbCommandInterceptor>();
+
+builder.Services.AddDbContext<AppDbContext>((sp, options) =>
 {
+    var slowQueryInterceptor = sp.GetRequiredService<SlowQueryDbCommandInterceptor>();
+
     if (DatabaseExtensions.IsSqlServerConnection(builder.Configuration, connectionString))
     {
         options.UseSqlServer(connectionString, sql =>
@@ -165,6 +172,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
             npgsql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorCodesToAdd: null);
         });
     }
+
+    options.AddInterceptors(slowQueryInterceptor);
 });
 
 builder.Services.AddDataProtection()
@@ -235,7 +244,7 @@ app.UseAppSecurityHeaders();
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseRateLimiter();
+app.UseDistributedRateLimiting();
 app.UseOutputCache();
 
 app.UseAppHangfire();

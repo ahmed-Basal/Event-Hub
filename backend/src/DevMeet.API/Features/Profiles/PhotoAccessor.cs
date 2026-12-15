@@ -1,9 +1,29 @@
+using Azure.Identity;
+using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace DevMeet.API.Features.Profiles;
+
+public sealed class AzureBlobStorageSettings
+{
+    public const string SectionName = "AzureBlobStorage";
+    public string ConnectionString { get; set; } = string.Empty;
+    public string ServiceUri { get; set; } = string.Empty;
+    public string ContainerName { get; set; } = "devmeet-media";
+    public string PublicBaseUrl { get; set; } = string.Empty;
+    public string CacheControl { get; set; } = "public, max-age=31536000, immutable";
+
+    public bool HasValidServiceUri =>
+        Uri.TryCreate(ServiceUri?.Trim(), UriKind.Absolute, out var uri) &&
+        string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(ConnectionString) || HasValidServiceUri;
+}
 
 public sealed class CloudinarySettings
 {
@@ -95,17 +115,48 @@ public static class PhotoValidation
 
 public sealed class PhotoAccessor : IPhotoAccessor
 {
+    private readonly BlobContainerClient? _blobContainer;
+    private readonly string? _blobPublicBaseUrl;
+    private readonly string _blobCacheControl;
     private readonly Cloudinary? _cloudinary;
     private readonly ILogger<PhotoAccessor> _logger;
     private readonly AppDbContext? _db;
 
+    public string ActiveStorageProvider =>
+        _blobContainer is not null ? "AzureBlob" :
+        _cloudinary is not null ? "Cloudinary" :
+        "DatabaseFallback";
+
     public PhotoAccessor(
         IOptions<CloudinarySettings> config,
         ILogger<PhotoAccessor> logger,
-        AppDbContext? db = null)
+        AppDbContext? db = null,
+        IOptions<AzureBlobStorageSettings>? azureBlobOptions = null)
     {
         _logger = logger;
         _db = db;
+
+        var blobSettings = azureBlobOptions?.Value;
+        _blobCacheControl = string.IsNullOrWhiteSpace(blobSettings?.CacheControl)
+            ? "public, max-age=31536000, immutable"
+            : blobSettings.CacheControl.Trim();
+        _blobPublicBaseUrl = string.IsNullOrWhiteSpace(blobSettings?.PublicBaseUrl)
+            ? null
+            : blobSettings.PublicBaseUrl.Trim().TrimEnd('/');
+
+        if (blobSettings is { IsConfigured: true })
+        {
+            var containerName = string.IsNullOrWhiteSpace(blobSettings.ContainerName)
+                ? "devmeet-media"
+                : blobSettings.ContainerName.Trim().ToLowerInvariant();
+
+            var serviceClient = !string.IsNullOrWhiteSpace(blobSettings.ConnectionString)
+                ? new BlobServiceClient(blobSettings.ConnectionString.Trim())
+                : new BlobServiceClient(new Uri(blobSettings.ServiceUri.Trim()), new DefaultAzureCredential());
+
+            _blobContainer = serviceClient.GetBlobContainerClient(containerName);
+        }
+
         var settings = config.Value;
         if (!string.IsNullOrWhiteSpace(settings.CloudName) &&
             !string.IsNullOrWhiteSpace(settings.ApiKey) &&
@@ -117,6 +168,43 @@ public sealed class PhotoAccessor : IPhotoAccessor
 
     public async Task<PhotoUploadResult?> UploadPhotoAsync(Stream fileStream, string fileName, CancellationToken ct = default)
     {
+        if (_blobContainer is not null)
+        {
+            using var ms = new MemoryStream();
+            await fileStream.CopyToAsync(ms, ct);
+            var bytes = ms.ToArray();
+            if (bytes.Length == 0 || bytes.Length > PhotoValidation.MaxFileSizeBytes)
+                return null;
+
+            var contentType = DetectContentType(bytes);
+            var ext = contentType switch
+            {
+                "image/png" => ".png",
+                "image/webp" => ".webp",
+                _ => ".jpg"
+            };
+            var blobName = $"blob_{Guid.NewGuid():N}{ext}";
+
+            await _blobContainer.CreateIfNotExistsAsync(PublicAccessType.Blob, cancellationToken: ct);
+            var blobClient = _blobContainer.GetBlobClient(blobName);
+
+            using var uploadStream = new MemoryStream(bytes, writable: false);
+            await blobClient.UploadAsync(uploadStream, new BlobUploadOptions
+            {
+                HttpHeaders = new BlobHttpHeaders
+                {
+                    ContentType = contentType,
+                    CacheControl = _blobCacheControl
+                }
+            }, ct);
+
+            var publicUrl = _blobPublicBaseUrl is not null
+                ? $"{_blobPublicBaseUrl}/{blobName}"
+                : blobClient.Uri.AbsoluteUri;
+
+            return new PhotoUploadResult(blobName, publicUrl);
+        }
+
         if (_cloudinary is null)
         {
             if (_db is null)
@@ -162,6 +250,12 @@ public sealed class PhotoAccessor : IPhotoAccessor
 
     public async Task<string> DeletePhotoAsync(string publicId, CancellationToken ct = default)
     {
+        if (publicId.StartsWith("blob_", StringComparison.Ordinal) && _blobContainer is not null)
+        {
+            await _blobContainer.GetBlobClient(publicId).DeleteIfExistsAsync(cancellationToken: ct);
+            return "ok";
+        }
+
         if (publicId.StartsWith("local_", StringComparison.Ordinal) && _db is not null)
         {
             var stored = await _db.StoredPhotos.FirstOrDefaultAsync(p => p.Id == publicId, ct);

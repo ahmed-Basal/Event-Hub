@@ -1,0 +1,267 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Archivo', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --dm-bg: #0b0d12;
+  --dm-bg-subtle: #0f1219;
+  --dm-surface: #13161f;
+  --dm-surface-2: #1b202c;
+  --dm-surface-3: #242b3b;
+  --dm-border: rgba(255, 255, 255, 0.085);
+  --dm-border-strong: rgba(255, 255, 255, 0.16);
+  --dm-text: #f5f6f8;
+  --dm-text-secondary: #a1a8b8;
+  --dm-text-muted: #727b8d;
+
+  --dm-primary: #10b981;
+  --dm-primary-hover: #059669;
+  --dm-primary-ink: #041c14;
+  --dm-primary-soft: rgba(16, 185, 129, 0.14);
+  --dm-primary-border: rgba(16, 185, 129, 0.32);
+
+  --dm-accent: #f25c43;
+  --dm-accent-hover: #dc422b;
+  --dm-accent-soft: rgba(242, 92, 67, 0.15);
+  --dm-accent-border: rgba(242, 92, 67, 0.32);
+
+  --dm-amber: #f59e0b;
+  --dm-amber-soft: rgba(245, 158, 11, 0.15);
+  --dm-amber-border: rgba(245, 158, 11, 0.34);
+
+  --dm-indigo: #818cf8;
+  --dm-indigo-soft: rgba(129, 140, 248, 0.15);
+  --dm-indigo-border: rgba(129, 140, 248, 0.32);
+
+  --dm-shadow-card: 0 18px 42px -16px rgba(0, 0, 0, 0.58), 0 1px 0 0 rgba(255, 255, 255, 0.04) inset;
+  --dm-shadow-float: 0 24px 56px -12px rgba(0, 0, 0, 0.72);
+  --dm-nav-bg: rgba(11, 13, 18, 0.86);
+  --dm-grid-line: rgba(255, 255, 255, 0.032);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --dm-bg: #f7f6f2;
+  --dm-bg-subtle: #efede7;
+  --dm-surface: #ffffff;
+  --dm-surface-2: #f1efe9;
+  --dm-surface-3: #e6e3da;
+  --dm-border: rgba(20, 23, 31, 0.09);
+  --dm-border-strong: rgba(20, 23, 31, 0.19);
+  --dm-text: #14171f;
+  --dm-text-secondary: #485060;
+  --dm-text-muted: #677082;
+
+  --dm-primary: #0d7a5f;
+  --dm-primary-hover: #09624c;
+  --dm-primary-ink: #ffffff;
+  --dm-primary-soft: rgba(13, 122, 95, 0.1);
+  --dm-primary-border: rgba(13, 122, 95, 0.28);
+
+  --dm-accent: #dc422b;
+  --dm-accent-hover: #be321d;
+  --dm-accent-soft: rgba(220, 66, 43, 0.1);
+  --dm-accent-border: rgba(220, 66, 43, 0.28);
+
+  --dm-amber: #b45309;
+  --dm-amber-soft: rgba(180, 83, 9, 0.11);
+  --dm-amber-border: rgba(180, 83, 9, 0.28);
+
+  --dm-indigo: #4338ca;
+  --dm-indigo-soft: rgba(67, 56, 202, 0.1);
+  --dm-indigo-border: rgba(67, 56, 202, 0.26);
+
+  --dm-shadow-card: 0 14px 32px -18px rgba(20, 23, 31, 0.16), 0 1px 2px rgba(20, 23, 31, 0.05);
+  --dm-shadow-float: 0 22px 48px -14px rgba(20, 23, 31, 0.2);
+  --dm-nav-bg: rgba(247, 246, 242, 0.88);
+  --dm-grid-line: rgba(20, 23, 31, 0.045);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background-color: var(--dm-bg);
+  color: var(--dm-text);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  caret-color: var(--dm-primary);
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+::selection {
+  background-color: var(--dm-primary-soft);
+  color: var(--dm-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--dm-primary);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--dm-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--dm-surface-3);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--dm-primary);
+}
+
+/* Hero Surface */
+.dm-hero-grid {
+  background: linear-gradient(180deg, var(--dm-bg-subtle) 0%, var(--dm-bg) 100%);
+}
+
+/* Elevated Surface & Controls */
+.dm-card {
+  background-color: var(--dm-surface);
+  border: 1px solid var(--dm-border);
+  box-shadow: var(--dm-shadow-card);
+  transition:
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dm-card-interactive:hover {
+  border-color: var(--dm-primary-border);
+  transform: translateY(-2px);
+}
+
+.dm-input {
+  background-color: var(--dm-surface-2);
+  border: 1px solid var(--dm-border);
+  color: var(--dm-text);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.dm-input::placeholder {
+  color: var(--dm-text-muted);
+}
+
+.dm-input:focus {
+  border-color: var(--dm-primary);
+  box-shadow: 0 0 0 3px var(--dm-primary-soft);
+  outline: none;
+}
+
+.dm-btn-primary {
+  background-color: var(--dm-primary);
+  color: var(--dm-primary-ink);
+  font-weight: 700;
+  transition:
+    background-color 150ms ease,
+    transform 120ms ease,
+    opacity 150ms ease;
+}
+
+.dm-btn-primary:hover:not(:disabled) {
+  background-color: var(--dm-primary-hover);
+}
+
+.dm-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.dm-btn-secondary {
+  background-color: var(--dm-surface-2);
+  color: var(--dm-text);
+  border: 1px solid var(--dm-border-strong);
+  font-weight: 600;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.dm-btn-secondary:hover:not(:disabled) {
+  background-color: var(--dm-surface-3);
+  border-color: var(--dm-primary-border);
+}
+
+.dm-btn-danger {
+  background-color: var(--dm-accent);
+  color: #ffffff;
+  font-weight: 700;
+  transition: background-color 150ms ease;
+}
+
+.dm-btn-danger:hover:not(:disabled) {
+  background-color: var(--dm-accent-hover);
+}
+
+/* Leaflet Theme Harmony */
+.leaflet-container {
+  background: var(--dm-surface-2) !important;
+  font-family: var(--font-sans) !important;
+  z-index: 1;
+}
+
+.leaflet-popup-content-wrapper {
+  background: var(--dm-surface) !important;
+  color: var(--dm-text) !important;
+  border: 1px solid var(--dm-border-strong);
+  border-radius: 14px !important;
+  box-shadow: var(--dm-shadow-float) !important;
+}
+
+.leaflet-popup-tip {
+  background: var(--dm-surface) !important;
+}
+
+/* CDK Overlay Panel */
+.cdk-overlay-backdrop.dm-backdrop {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

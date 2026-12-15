@@ -1,7 +1,7 @@
 using System.Net;
 using DevMeet.API.Features.Activities;
 using DevMeet.API.Features.Audit;
-using DevMeet.API.Features.Notifications;
+using DevMeet.API.Features.Outbox;
 using DevMeet.API.Shared;
 using DevMeet.API.Shared.Extensions;
 using FastEndpoints;
@@ -18,8 +18,8 @@ public sealed class RefundOrderRequest
 public sealed class RefundOrderEndpoint(
     AppDbContext db,
     IPaymentService paymentService,
-    INotificationService notifications,
-    IWaitlistPromotionNotifier waitlistNotifier,
+    IOutboxStager outboxStager,
+    IOutboxProcessor outboxProcessor,
     IAuditLogger auditLogger,
     IOutputCacheStore outputCache)
     : Endpoint<RefundOrderRequest, ApiResponse<string>>
@@ -115,6 +115,14 @@ public sealed class RefundOrderEndpoint(
 
             order.MarkRefunded();
             var (activity, promoted) = await TicketFulfillment.ApplyRefundedOrderToActivityAsync(db, order, ct);
+            outboxStager.Stage(
+                OutboxEventTypes.TicketRefunded,
+                new TicketRefundedOutboxPayload(
+                    order.Id,
+                    order.ActivityId,
+                    activity?.Title ?? "DevMeet Event",
+                    order.UserId,
+                    promoted));
             auditLogger.Stage(
                 "OrderRefunded",
                 "TicketOrder",
@@ -157,8 +165,7 @@ public sealed class RefundOrderEndpoint(
             return;
         }
 
-        await TicketFulfillment.SendRefundedOrderSideEffectsAsync(
-            refundedOrder, refundedActivity, promotedUserId, notifications, waitlistNotifier, ct);
+        await outboxProcessor.TryDispatchNowAsync(ct);
 
         await outputCache.EvictByTagAsync("activities", ct);
         await Send.OkAsync(ApiResponse<string>.Ok("Order refunded."), ct);

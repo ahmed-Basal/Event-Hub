@@ -36,6 +36,8 @@ public static class SecurityExtensions
             options.MinimumSameSitePolicy = SameSiteMode.Lax;
         });
 
+        services.AddSingleton<IDistributedRateLimiter, RedisSlidingWindowRateLimiter>();
+
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -144,10 +146,56 @@ public static class SecurityExtensions
         return app;
     }
 
+    public static WebApplication UseDistributedRateLimiting(this WebApplication app)
+    {
+        app.Use(async (context, next) =>
+        {
+            var rule = DistributedRateLimitPolicyResolver.Resolve(context.Request.Path);
+            if (rule is null)
+            {
+                await next();
+                return;
+            }
+
+            var limiter = context.RequestServices.GetRequiredService<IDistributedRateLimiter>();
+            var partitionKey = DistributedRateLimitPolicyResolver.ResolvePartitionKey(context, rule);
+            var evaluation = await limiter.EvaluateAsync(rule, partitionKey, context.RequestAborted);
+
+            context.Response.Headers["X-RateLimit-Policy"] = rule.Name;
+            context.Response.Headers["X-RateLimit-Limit"] = evaluation.Limit.ToString();
+            context.Response.Headers["X-RateLimit-Remaining"] = evaluation.Remaining.ToString();
+            context.Response.Headers["X-RateLimit-Reset"] = evaluation.ResetAfterSeconds.ToString();
+
+            if (!evaluation.Allowed)
+            {
+                var metrics = context.RequestServices.GetService<DevMeetMetrics>();
+                metrics?.RecordRateLimitRejection(rule.Name);
+
+                context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                context.Response.ContentType = "application/problem+json";
+                context.Response.Headers.RetryAfter = evaluation.ResetAfterSeconds.ToString();
+
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    type = "https://httpstatuses.com/429",
+                    title = "Too Many Requests",
+                    status = StatusCodes.Status429TooManyRequests,
+                    detail = $"Rate limit exceeded for policy '{rule.Name}'. Please try again after {evaluation.ResetAfterSeconds} seconds.",
+                    instance = context.Request.Path.Value
+                }, context.RequestAborted);
+                return;
+            }
+
+            await next();
+        });
+
+        return app;
+    }
+
     public static WebApplication UseAppSecurity(this WebApplication app)
     {
         app.UseAppSecurityHeaders();
-        app.UseRateLimiter();
+        app.UseDistributedRateLimiting();
         return app;
     }
 }

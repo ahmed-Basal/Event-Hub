@@ -3,6 +3,7 @@ using DevMeet.API.Features.Audit;
 using DevMeet.API.Features.Comments;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Features.Notifications;
+using DevMeet.API.Features.Outbox;
 using DevMeet.API.Features.Payments;
 using DevMeet.API.Features.Profiles;
 using DevMeet.API.Shared;
@@ -28,7 +29,8 @@ public class ArchitectureFitnessTests
         typeof(AuditLog),
         typeof(UserFollowing),
         typeof(IdempotencyRecord),
-        typeof(ProcessedWebhookEvent)
+        typeof(ProcessedWebhookEvent),
+        typeof(OutboxMessage)
     ];
 
     [Fact]
@@ -123,7 +125,7 @@ public class ArchitectureFitnessTests
             .Where(t => !t.IsAbstract && !t.IsInterface && typeof(IFeatureInstaller).IsAssignableFrom(t))
             .ToList();
 
-        Assert.True(installers.Count >= 7, $"Expected at least 7 IFeatureInstaller implementations, found {installers.Count}.");
+        Assert.True(installers.Count >= 8, $"Expected at least 8 IFeatureInstaller implementations, found {installers.Count}.");
 
         foreach (var installer in installers)
         {

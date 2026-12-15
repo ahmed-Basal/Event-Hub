@@ -3,6 +3,7 @@ using DevMeet.API.Features.Audit;
 using DevMeet.API.Features.Comments;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Features.Notifications;
+using DevMeet.API.Features.Outbox;
 using DevMeet.API.Features.Payments;
 using DevMeet.API.Features.Profiles;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -28,6 +29,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

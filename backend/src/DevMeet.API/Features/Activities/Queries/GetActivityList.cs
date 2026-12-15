@@ -1,3 +1,4 @@
+using System.Net;
 using DevMeet.API.Features.Identity;
 using DevMeet.API.Shared;
 using FastEndpoints;
@@ -9,6 +10,7 @@ public sealed class GetActivityListRequest
 {
     [QueryParam] public int? PageNumber { get; init; }
     [QueryParam] public int? PageSize { get; init; }
+    [QueryParam] public string? Cursor { get; init; }
     [QueryParam] public string? Category { get; init; }
     [QueryParam] public string? Status { get; init; }
     [QueryParam] public DateTimeOffset? Date { get; init; }
@@ -35,15 +37,17 @@ public sealed class GetActivityListEndpoint(
     public override async Task HandleAsync(GetActivityListRequest req, CancellationToken ct)
     {
         var userId = currentUser.UserIdOrNull;
-        var query = db.Activities.AsNoTracking()
-            .Include(a => a.Attendees)
-            .Include(a => a.Waitlist)
-            .AsQueryable();
+        var isNpgsql = db.Database.IsNpgsql();
+
+        // Projection-first query: no outer Include(Attendees/Waitlist) joins.
+        var query = db.Activities.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(req.Category) && !req.Category.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
-            var cat = req.Category.Trim().ToLower();
-            query = query.Where(a => a.Category.ToLower() == cat);
+            var escapedCategory = ActivitySearchHelper.EscapeLikePattern(req.Category);
+            query = isNpgsql
+                ? query.Where(a => EF.Functions.ILike(a.Category, escapedCategory, @"\"))
+                : query.Where(a => a.Category == req.Category.Trim());
         }
 
         if (!string.IsNullOrWhiteSpace(req.Status) && req.Status.Equals("hosting", StringComparison.OrdinalIgnoreCase))
@@ -78,35 +82,43 @@ public sealed class GetActivityListEndpoint(
 
         if (!string.IsNullOrWhiteSpace(req.Search))
         {
-            var escaped = req.Search.Trim()
-                .Replace(@"\", @"\\")
-                .Replace("%", @"\%")
-                .Replace("_", @"\_");
-            var pattern = $"%{escaped}%";
-            if (db.Database.IsNpgsql())
+            var tsQuery = isNpgsql ? ActivitySearchHelper.BuildPrefixTsQuery(req.Search) : null;
+            if (isNpgsql && tsQuery is not null)
             {
                 query = query.Where(a =>
-                    EF.Functions.ILike(a.Title, pattern, @"\") ||
-                    EF.Functions.ILike(a.Description, pattern, @"\") ||
-                    EF.Functions.ILike(a.City, pattern, @"\") ||
-                    EF.Functions.ILike(a.Venue, pattern, @"\") ||
-                    EF.Functions.ILike(a.Category, pattern, @"\"));
+                    EF.Functions.ToTsVector("simple", a.Title + " " + a.Description + " " + a.City + " " + a.Venue + " " + a.Category)
+                        .Matches(EF.Functions.ToTsQuery("simple", tsQuery)));
             }
             else
             {
-                query = query.Where(a =>
-                    EF.Functions.Like(a.Title, pattern, @"\") ||
-                    EF.Functions.Like(a.Description, pattern, @"\") ||
-                    EF.Functions.Like(a.City, pattern, @"\") ||
-                    EF.Functions.Like(a.Venue, pattern, @"\") ||
-                    EF.Functions.Like(a.Category, pattern, @"\"));
+                var pattern = $"%{ActivitySearchHelper.EscapeLikePattern(req.Search)}%";
+                if (isNpgsql)
+                {
+                    query = query.Where(a =>
+                        EF.Functions.ILike(a.Title, pattern, @"\") ||
+                        EF.Functions.ILike(a.Description, pattern, @"\") ||
+                        EF.Functions.ILike(a.City, pattern, @"\") ||
+                        EF.Functions.ILike(a.Venue, pattern, @"\") ||
+                        EF.Functions.ILike(a.Category, pattern, @"\"));
+                }
+                else
+                {
+                    query = query.Where(a =>
+                        EF.Functions.Like(a.Title, pattern, @"\") ||
+                        EF.Functions.Like(a.Description, pattern, @"\") ||
+                        EF.Functions.Like(a.City, pattern, @"\") ||
+                        EF.Functions.Like(a.Venue, pattern, @"\") ||
+                        EF.Functions.Like(a.Category, pattern, @"\"));
+                }
             }
         }
 
         if (!string.IsNullOrWhiteSpace(req.City) && !req.City.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
-            var city = req.City.Trim().ToLower();
-            query = query.Where(a => a.City.ToLower() == city);
+            var escapedCity = ActivitySearchHelper.EscapeLikePattern(req.City);
+            query = isNpgsql
+                ? query.Where(a => EF.Functions.ILike(a.City, escapedCity, @"\"))
+                : query.Where(a => a.City == req.City.Trim());
         }
 
         if (!string.IsNullOrWhiteSpace(req.Pricing) && !req.Pricing.Equals("all", StringComparison.OrdinalIgnoreCase))
@@ -119,8 +131,49 @@ public sealed class GetActivityListEndpoint(
             };
         }
 
+        var size = Math.Clamp(req.PageSize ?? 20, 1, 50);
+        var normalizedSort = req.SortBy?.ToLowerInvariant();
+        var isDefaultDateSort = string.IsNullOrWhiteSpace(normalizedSort) || normalizedSort == "date";
+
+        if (!string.IsNullOrWhiteSpace(req.Cursor) && isDefaultDateSort)
+        {
+            if (!ActivityCursor.TryDecode(req.Cursor, out var cursorDate, out var cursorId))
+            {
+                await Send.ResponseAsync(
+                    ApiResponse<List<ActivityDto>>.Fail(HttpStatusCode.BadRequest, "Invalid pagination cursor."),
+                    400,
+                    ct);
+                return;
+            }
+
+            var seekRows = await query
+                .Where(a => a.Date > cursorDate || (a.Date == cursorDate && string.Compare(a.Id, cursorId) > 0))
+                .OrderBy(a => a.Date)
+                .ThenBy(a => a.Id)
+                .Take(size + 1)
+                .ToListAsync(ct);
+
+            var hasMore = seekRows.Count > size;
+            var pageEntities = hasMore ? seekRows.Take(size).ToList() : seekRows;
+            var nextCursor = hasMore && pageEntities.Count > 0
+                ? ActivityCursor.Encode(pageEntities[^1].Date, pageEntities[^1].Id)
+                : null;
+
+            var seekDtos = await ActivityMappings.MapPagedActivitiesToDtosAsync(pageEntities, db, userId, ct);
+            var seekMeta = new PaginationMeta(
+                CurrentPage: 1,
+                PageSize: size,
+                TotalCount: pageEntities.Count,
+                TotalPages: hasMore ? 2 : 1,
+                NextCursor: nextCursor,
+                HasMore: hasMore);
+
+            await Send.OkAsync(ApiResponse<List<ActivityDto>>.Ok(seekDtos, meta: seekMeta), ct);
+            return;
+        }
+
         var nowUtc = DateTimeOffset.UtcNow;
-        query = (req.SortBy?.ToLowerInvariant()) switch
+        query = normalizedSort switch
         {
             "hot" => query
                 .OrderByDescending(a => !a.IsCancelled && a.Date >= nowUtc)
@@ -133,11 +186,15 @@ public sealed class GetActivityListEndpoint(
         };
 
         var page = Math.Max(1, req.PageNumber ?? 1);
-        var size = Math.Clamp(req.PageSize ?? 20, 1, 50);
         var totalCount = await query.CountAsync(ct);
         var entities = await query.Skip((page - 1) * size).Take(size).ToListAsync(ct);
-        var dtos = await ActivityMappings.MapToDtosAsync(entities, db, userId, ct);
-        var meta = new PaginationMeta(page, size, totalCount, Math.Max(1, (int)Math.Ceiling(totalCount / (double)size)));
+        var dtos = await ActivityMappings.MapPagedActivitiesToDtosAsync(entities, db, userId, ct);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)size));
+        var offsetHasMore = page * size < totalCount;
+        var offsetNextCursor = isDefaultDateSort && offsetHasMore && entities.Count > 0
+            ? ActivityCursor.Encode(entities[^1].Date, entities[^1].Id)
+            : null;
+        var meta = new PaginationMeta(page, size, totalCount, totalPages, offsetNextCursor, offsetHasMore);
 
         await Send.OkAsync(ApiResponse<List<ActivityDto>>.Ok(dtos, meta: meta), ct);
     }

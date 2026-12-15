@@ -1,7 +1,7 @@
 using System.Net;
 using DevMeet.API.Features.Activities;
 using DevMeet.API.Features.Identity;
-using DevMeet.API.Features.Notifications;
+using DevMeet.API.Features.Outbox;
 using DevMeet.API.Shared;
 using DevMeet.API.Shared.Extensions;
 using FastEndpoints;
@@ -19,8 +19,8 @@ public sealed class SandboxCompleteOrderEndpoint(
     AppDbContext db,
     IPaymentService paymentService,
     ICurrentUser currentUser,
-    INotificationService notifications,
-    IEmailDispatcher emailDispatcher,
+    IOutboxStager outboxStager,
+    IOutboxProcessor outboxProcessor,
     IOutputCacheStore outputCache,
     IWebHostEnvironment env)
     : Endpoint<SandboxCompleteOrderRequest, ApiResponse<string>>
@@ -111,6 +111,14 @@ public sealed class SandboxCompleteOrderEndpoint(
 
             order.MarkPaid($"pi_sandbox_{order.Id}");
             var activity = await TicketFulfillment.ApplyPaidOrderToActivityAsync(db, order, ct);
+            outboxStager.Stage(
+                OutboxEventTypes.TicketPaid,
+                new TicketPaidOutboxPayload(
+                    order.Id,
+                    order.ActivityId,
+                    activity?.Title ?? "DevMeet Event",
+                    order.UserId,
+                    order.CheckInCode));
 
             try
             {
@@ -156,8 +164,7 @@ public sealed class SandboxCompleteOrderEndpoint(
             return;
         }
 
-        await TicketFulfillment.SendPaidOrderSideEffectsAsync(
-            db, completedOrder, completedActivity, notifications, emailDispatcher, ct);
+        await outboxProcessor.TryDispatchNowAsync(ct);
         await outputCache.EvictByTagAsync("activities", ct);
 
         await Send.OkAsync(ApiResponse<string>.Ok("Order completed."), ct);

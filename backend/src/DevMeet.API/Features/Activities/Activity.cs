@@ -443,6 +443,9 @@ public sealed class ActivityConfiguration : IEntityTypeConfiguration<Activity>
         builder.HasIndex(a => a.Slug).IsUnique();
         builder.HasIndex(a => a.Date);
         builder.HasIndex(a => a.Category);
+        builder.HasIndex(a => new { a.IsCancelled, a.Date, a.Id }).HasDatabaseName("IX_Activities_IsCancelled_Date_Id");
+        builder.HasIndex(a => new { a.City, a.Category, a.Date }).HasDatabaseName("IX_Activities_City_Category_Date");
+        builder.HasIndex(a => new { a.Price, a.Date }).HasDatabaseName("IX_Activities_Price_Date");
 
         builder.Property<uint>("xmin").IsRowVersion();
 

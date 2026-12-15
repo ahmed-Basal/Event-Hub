@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Azure.Monitor.OpenTelemetry.Exporter;
 using DevMeet.API.Shared.Options;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -116,6 +117,7 @@ public static class ObservabilityExtensions
             .ValidateOnStart();
 
         var otelOptions = config.GetSection(OpenTelemetryOptions.SectionName).Get<OpenTelemetryOptions>() ?? new OpenTelemetryOptions();
+        var appInsightsConnStr = config["ApplicationInsights:ConnectionString"] ?? config["APPLICATIONINSIGHTS_CONNECTION_STRING"];
 
         services.AddHealthChecks()
             .AddCheck("self", () => HealthCheckResult.Healthy("Process is alive."), tags: ["live"])
@@ -169,15 +171,28 @@ public static class ObservabilityExtensions
                         });
                     }
                 }
+
+                if (!string.IsNullOrWhiteSpace(appInsightsConnStr))
+                {
+                    tracing.AddAzureMonitorTraceExporter(opts => opts.ConnectionString = appInsightsConnStr);
+                }
             })
-            .WithMetrics(metrics => metrics
-                .AddAspNetCoreInstrumentation()
-                .AddHttpClientInstrumentation()
-                .AddMeter("System.Runtime")
-                .AddMeter("Microsoft.AspNetCore.Hosting")
-                .AddMeter("Microsoft.AspNetCore.Routing")
-                .AddMeter("DevMeet")
-                .AddPrometheusExporter());
+            .WithMetrics(metrics =>
+            {
+                metrics
+                    .AddAspNetCoreInstrumentation()
+                    .AddHttpClientInstrumentation()
+                    .AddMeter("System.Runtime")
+                    .AddMeter("Microsoft.AspNetCore.Hosting")
+                    .AddMeter("Microsoft.AspNetCore.Routing")
+                    .AddMeter("DevMeet")
+                    .AddPrometheusExporter();
+
+                if (!string.IsNullOrWhiteSpace(appInsightsConnStr))
+                {
+                    metrics.AddAzureMonitorMetricExporter(opts => opts.ConnectionString = appInsightsConnStr);
+                }
+            });
 
         return services;
     }

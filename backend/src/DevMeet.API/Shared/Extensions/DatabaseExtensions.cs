@@ -125,6 +125,43 @@ public static class DatabaseExtensions
                         CREATE UNIQUE INDEX [IX_UserPushTokens_Token] ON [dbo].[UserPushTokens] ([Token]);
                         CREATE INDEX [IX_UserPushTokens_UserId] ON [dbo].[UserPushTokens] ([UserId]);
                     END
+
+                    IF OBJECT_ID(N'[dbo].[OutboxMessages]', N'U') IS NULL
+                    BEGIN
+                        CREATE TABLE [dbo].[OutboxMessages] (
+                            [Id] nvarchar(64) NOT NULL,
+                            [Type] nvarchar(128) NOT NULL,
+                            [PayloadJson] nvarchar(max) NOT NULL,
+                            [CorrelationId] nvarchar(128) NULL,
+                            [OccurredAtUtc] datetimeoffset NOT NULL,
+                            [ProcessedAtUtc] datetimeoffset NULL,
+                            [LockedUntilUtc] datetimeoffset NULL,
+                            [RetryCount] int NOT NULL,
+                            [NextRetryAtUtc] datetimeoffset NULL,
+                            [LastError] nvarchar(2000) NULL,
+                            [DeadLetteredAtUtc] datetimeoffset NULL,
+                            CONSTRAINT [PK_OutboxMessages] PRIMARY KEY ([Id])
+                        );
+                        CREATE INDEX [IX_OutboxMessages_Pending]
+                            ON [dbo].[OutboxMessages] ([ProcessedAtUtc], [DeadLetteredAtUtc], [NextRetryAtUtc], [OccurredAtUtc]);
+                        CREATE INDEX [IX_OutboxMessages_DeadLetteredAtUtc]
+                            ON [dbo].[OutboxMessages] ([DeadLetteredAtUtc]);
+                    END
+
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Activities_IsCancelled_Date_Id' AND object_id = OBJECT_ID(N'[dbo].[Activities]'))
+                    BEGIN
+                        CREATE INDEX [IX_Activities_IsCancelled_Date_Id] ON [dbo].[Activities] ([IsCancelled], [Date], [ID]);
+                    END
+
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Activities_City_Category_Date' AND object_id = OBJECT_ID(N'[dbo].[Activities]'))
+                    BEGIN
+                        CREATE INDEX [IX_Activities_City_Category_Date] ON [dbo].[Activities] ([City], [Category], [Date]);
+                    END
+
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Activities_Price_Date' AND object_id = OBJECT_ID(N'[dbo].[Activities]'))
+                    BEGIN
+                        CREATE INDEX [IX_Activities_Price_Date] ON [dbo].[Activities] ([Price], [Date]);
+                    END
                     """, ct);
                 logger.LogInformation("Azure SQL Server schema already initialized.");
             }

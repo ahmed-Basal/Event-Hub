@@ -1,6 +1,6 @@
 using System.Net;
 using DevMeet.API.Features.Identity;
-using DevMeet.API.Features.Notifications;
+using DevMeet.API.Features.Outbox;
 using DevMeet.API.Shared;
 using DevMeet.API.Shared.Extensions;
 using FastEndpoints;
@@ -17,8 +17,8 @@ public sealed class UpdateAttendanceRequest
 public sealed class UpdateAttendanceEndpoint(
     AppDbContext db,
     ICurrentUser currentUser,
-    INotificationService notifications,
-    IWaitlistPromotionNotifier waitlistNotifier,
+    IOutboxStager outboxStager,
+    IOutboxProcessor outboxProcessor,
     IOutputCacheStore outputCache)
     : Endpoint<UpdateAttendanceRequest, ApiResponse<string>>
 {
@@ -80,6 +80,51 @@ public sealed class UpdateAttendanceEndpoint(
             if (outcome.Action == AttendanceToggleAction.Rejected)
                 return;
 
+            switch (outcome.Action)
+            {
+                case AttendanceToggleAction.HostCancelled:
+                case AttendanceToggleAction.HostReactivated:
+                    outboxStager.Stage(
+                        OutboxEventTypes.ActivityStatusChanged,
+                        new ActivityStatusChangedOutboxPayload(
+                            activity.Id,
+                            activity.Title,
+                            activity.IsCancelled,
+                            userId,
+                            activity.Attendees.Select(a => a.UserId).ToList()));
+                    break;
+                case AttendanceToggleAction.AttendeeJoined when outcome.HostUserId is not null && outcome.HostUserId != userId:
+                    outboxStager.Stage(
+                        OutboxEventTypes.AttendanceChanged,
+                        new AttendanceChangedOutboxPayload(
+                            activity.Id,
+                            activity.Title,
+                            outcome.HostUserId,
+                            userId,
+                            Joined: true));
+                    break;
+                case AttendanceToggleAction.AttendeeLeft when outcome.HostUserId is not null && outcome.HostUserId != userId:
+                    outboxStager.Stage(
+                        OutboxEventTypes.AttendanceChanged,
+                        new AttendanceChangedOutboxPayload(
+                            activity.Id,
+                            activity.Title,
+                            outcome.HostUserId,
+                            userId,
+                            Joined: false));
+                    break;
+            }
+
+            if (!string.IsNullOrWhiteSpace(outcome.PromotedUserId))
+            {
+                outboxStager.Stage(
+                    OutboxEventTypes.WaitlistPromoted,
+                    new WaitlistPromotedOutboxPayload(
+                        activity.Id,
+                        activity.Title,
+                        outcome.PromotedUserId));
+            }
+
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -113,45 +158,7 @@ public sealed class UpdateAttendanceEndpoint(
             return;
         }
 
-        var targetUrl = $"/activities/{activity.Id}";
-
-        switch (outcome.Action)
-        {
-            case AttendanceToggleAction.HostCancelled:
-            case AttendanceToggleAction.HostReactivated:
-            {
-                var recipients = activity.Attendees.Select(a => a.UserId).ToList();
-                var type = activity.IsCancelled ? NotificationType.ActivityCancelled : NotificationType.ActivityReactivated;
-                var text = activity.IsCancelled
-                    ? $"Activity '{activity.Title}' has been cancelled."
-                    : $"Activity '{activity.Title}' has been reactivated.";
-                await notifications.SendToManyAsync(recipients, type, text, userId, targetUrl, ct);
-                break;
-            }
-            case AttendanceToggleAction.AttendeeJoined when outcome.HostUserId is not null && outcome.HostUserId != userId:
-                await notifications.SendAsync(
-                    outcome.HostUserId,
-                    NotificationType.ActivityJoined,
-                    $"Someone joined your activity '{activity.Title}'.",
-                    userId,
-                    targetUrl,
-                    ct);
-                break;
-            case AttendanceToggleAction.AttendeeLeft when outcome.HostUserId is not null && outcome.HostUserId != userId:
-                await notifications.SendAsync(
-                    outcome.HostUserId,
-                    NotificationType.ActivityLeft,
-                    $"An attendee left '{activity.Title}'.",
-                    userId,
-                    targetUrl,
-                    ct);
-                break;
-        }
-
-        if (!string.IsNullOrWhiteSpace(outcome.PromotedUserId))
-        {
-            await waitlistNotifier.NotifyPromotedUserAsync(activity.Id, activity.Title, outcome.PromotedUserId, ct);
-        }
+        await outboxProcessor.TryDispatchNowAsync(ct);
 
         await outputCache.EvictByTagAsync("activities", ct);
         await Send.OkAsync(ApiResponse<string>.Ok(outcome.Message), ct);

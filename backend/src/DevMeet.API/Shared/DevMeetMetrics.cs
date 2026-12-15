@@ -12,6 +12,10 @@ public sealed class DevMeetMetrics : IDisposable
     private readonly Counter<long> _payments;
     private readonly Counter<long> _notificationsDelivered;
     private readonly Counter<long> _dependencyCalls;
+    private readonly Counter<long> _outboxMessages;
+    private readonly Counter<long> _slowQueries;
+    private readonly Counter<long> _circuitBreakerEvents;
+    private readonly Counter<long> _rateLimitRejections;
 
     public DevMeetMetrics()
     {
@@ -21,6 +25,10 @@ public sealed class DevMeetMetrics : IDisposable
         _payments = _meter.CreateCounter<long>("devmeet.payments", description: "Total payment outcomes");
         _notificationsDelivered = _meter.CreateCounter<long>("devmeet.notifications.delivered", description: "Total notifications delivered");
         _dependencyCalls = _meter.CreateCounter<long>("devmeet.dependency.calls", description: "Total external dependency calls");
+        _outboxMessages = _meter.CreateCounter<long>("devmeet.outbox.messages", description: "Total transactional outbox message lifecycle events");
+        _slowQueries = _meter.CreateCounter<long>("devmeet.db.slow_queries", description: "Total database commands exceeding slow query threshold");
+        _circuitBreakerEvents = _meter.CreateCounter<long>("devmeet.resilience.circuit_breaker", description: "Total HTTP circuit breaker state transitions");
+        _rateLimitRejections = _meter.CreateCounter<long>("devmeet.ratelimit.rejections", description: "Total requests rejected by rate limiting");
     }
 
     public void RecordTicketOrderCreated(string currency) =>
@@ -42,6 +50,22 @@ public sealed class DevMeetMetrics : IDisposable
         _dependencyCalls.Add(1,
             new KeyValuePair<string, object?>("dependency", dependency),
             new KeyValuePair<string, object?>("outcome", outcome));
+
+    public void RecordOutboxMessage(string eventType, string outcome) =>
+        _outboxMessages.Add(1,
+            new KeyValuePair<string, object?>("event_type", eventType),
+            new KeyValuePair<string, object?>("outcome", outcome));
+
+    public void RecordSlowQuery(string commandType) =>
+        _slowQueries.Add(1, new KeyValuePair<string, object?>("command_type", commandType));
+
+    public void RecordCircuitBreakerEvent(string dependency, string state) =>
+        _circuitBreakerEvents.Add(1,
+            new KeyValuePair<string, object?>("dependency", dependency),
+            new KeyValuePair<string, object?>("state", state));
+
+    public void RecordRateLimitRejection(string policy) =>
+        _rateLimitRejections.Add(1, new KeyValuePair<string, object?>("policy", policy));
 
     public void Dispose() => _meter.Dispose();
 }

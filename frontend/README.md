@@ -1,58 +1,59 @@
-# 💻 DevMeet Egypt — Frontend UI Layer (`src/UI`)
+# DevmeetWeb
 
-> **Technology Stack:** React 19.2, TypeScript 5.9, Vite 8.3, Material UI (MUI v9), TanStack Query v5, Leaflet Maps, React Hook Form, Zod.
+This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.33.
 
----
+## Development server
 
-## 📑 Overview
+To start a local development server, run:
 
-The **UI Layer** is a high-performance Single Page Application (SPA) providing Egyptian developer communities with intuitive event discovery, interactive map geocoding, attendee management, and authentication flows. It communicates seamlessly with the **ASP.NET Core API** via a built-in reverse proxy in Vite.
-
----
-
-## 🏗️ Architecture & Folder Structure
-
-```text
-src/UI/src/
-├── app/                  # Application bootstrap, routing & providers (Theme, QueryClient)
-├── features/             # Vertical feature slices
-│   ├── activities/       # Activity listing, details, CRUD form, schemas & hooks
-│   ├── account/          # Authentication, login, register, profile state
-│   └── home/             # Landing hero, countdown timer, upcoming events
-├── shared/               # Shared cross-cutting components & utilities
-│   ├── api/              # Axios instance, agent interceptors, LocationIQ client
-│   ├── components/       # Maps (Leaflet), feedback (Spinner, EmptyState), form controls
-│   ├── types/            # Shared TypeScript contracts
-│   └── utils/            # Date formatting, slug helpers, validation helpers
-└── theme/                # Custom Material UI theme tokens and styling
-```
-
----
-
-## 🚀 Development Setup
-
-### 1. Install Dependencies
 ```bash
-npm install
+ng serve
 ```
 
-### 2. Run Local Development Server
+Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+
+## Code scaffolding
+
+Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+
 ```bash
-npm run dev
+ng generate component component-name
 ```
-- App URL: **`https://localhost:3000`**
-- All API calls (`/api/*`), Scalar documentation (`/scalar/*`), and health endpoints (`/health`) are transparently proxied to Kestrel at `https://localhost:7223` with zero CORS/SSL friction.
 
-### 3. Production Build
+For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+
 ```bash
-npm run build
+ng generate --help
 ```
 
----
+## Building
 
-## 🔌 Key Technical Highlights
+To build the project run:
 
-1. **Vite Reverse Proxy (`vite.config.ts`):** Eliminates browser CORS and self-signed development SSL certificate mismatches.
-2. **Server State Caching (`@tanstack/react-query`):** In-memory query caching, automatic revalidation, and optimistic updates.
-3. **Form Validation (`react-hook-form` + `zod`):** Fast, declarative validation aligned with backend CQRS command rules.
-4. **Interactive Maps (`leaflet` + `react-leaflet`):** Egyptian map venue pinning with LocationIQ geocoding integration.
+```bash
+ng build
+```
+
+This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+
+## Running unit tests
+
+To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+
+```bash
+ng test
+```
+
+## Running end-to-end tests
+
+For end-to-end (e2e) testing, run:
+
+```bash
+ng e2e
+```
+
+Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+
+## Additional Resources
+
+For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

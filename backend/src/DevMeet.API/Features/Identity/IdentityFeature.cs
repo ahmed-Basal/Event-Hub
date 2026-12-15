@@ -1,4 +1,5 @@
 using DevMeet.API.Shared;
+using DevMeet.API.Shared.Extensions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 
@@ -17,7 +18,7 @@ public sealed class IdentityFeature : IFeatureInstaller
             client.Timeout = TimeSpan.FromSeconds(15);
             client.DefaultRequestHeaders.Accept.Add(
                 new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
-        });
+        }).AddAppResilience("Brevo", TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30));
 
         services.AddScoped<IUserRoleCache, UserRoleCache>();
         services.AddScoped<IClaimsTransformation, KeycloakClaimsTransformation>();

@@ -88,7 +88,7 @@ public sealed class PublicEventsOutputCachePolicy : IOutputCachePolicy
         var path = request.Path.Value ?? string.Empty;
         context.CacheVaryByRules.QueryKeys = path.StartsWith("/api/home", StringComparison.OrdinalIgnoreCase)
             ? StringValues.Empty
-            : new StringValues(["pageNumber", "pageSize", "category", "status", "date", "startDate", "filter", "search", "city", "pricing", "sortBy"]);
+            : new StringValues(["pageNumber", "pageSize", "cursor", "category", "status", "date", "startDate", "filter", "search", "city", "pricing", "sortBy"]);
         context.Tags.Add("activities");
         context.ResponseExpirationTimeSpan = TimeSpan.FromSeconds(60);
 

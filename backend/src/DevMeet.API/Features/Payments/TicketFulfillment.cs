@@ -48,32 +48,53 @@ public static class TicketFulfillment
         return (activity, promotedUserId);
     }
 
-    public static async Task SendPaidOrderSideEffectsAsync(
+    public static Task SendPaidOrderSideEffectsAsync(
         AppDbContext db,
         TicketOrder order,
         Activity? activity,
         INotificationService notifications,
         IEmailDispatcher emailDispatcher,
         CancellationToken ct)
+        => SendPaidOrderSideEffectsAsync(
+            db,
+            order.Id,
+            order.ActivityId,
+            activity?.Title ?? "DevMeet Event",
+            order.UserId,
+            order.CheckInCode,
+            notifications,
+            emailDispatcher,
+            ct);
+
+    public static async Task SendPaidOrderSideEffectsAsync(
+        AppDbContext db,
+        string orderId,
+        string activityId,
+        string activityTitle,
+        string userId,
+        string? checkInCode,
+        INotificationService notifications,
+        IEmailDispatcher emailDispatcher,
+        CancellationToken ct)
     {
         await notifications.SendAsync(
-            order.UserId,
+            userId,
             NotificationType.TicketPurchased,
-            $"Your ticket payment succeeded! Check-in code: {order.CheckInCode}",
-            targetUrl: $"/activities/{order.ActivityId}",
+            $"Your ticket payment succeeded! Check-in code: {checkInCode}",
+            targetUrl: $"/activities/{activityId}",
             ct: ct);
 
         var user = await db.Users.AsNoTracking()
-            .Where(u => u.Id == order.UserId)
+            .Where(u => u.Id == userId)
             .Select(u => new { u.Email, u.DisplayName })
             .FirstOrDefaultAsync(ct);
 
         if (!string.IsNullOrWhiteSpace(user?.Email))
         {
-            var title = activity?.Title ?? "DevMeet Event";
+            var title = string.IsNullOrWhiteSpace(activityTitle) ? "DevMeet Event" : activityTitle;
             var safeName = WebUtility.HtmlEncode(user.DisplayName);
             var safeTitle = WebUtility.HtmlEncode(title);
-            var safeCode = WebUtility.HtmlEncode(order.CheckInCode ?? string.Empty);
+            var safeCode = WebUtility.HtmlEncode(checkInCode ?? string.Empty);
             var html = $"""
                 <div style="font-family:Inter,sans-serif;background:#0A0E1A;color:#FFFFFF;padding:32px;border-radius:16px;">
                     <h2 style="color:#6366F1;">Your Ticket is Confirmed!</h2>
@@ -82,28 +103,47 @@ public static class TicketFulfillment
                     <p style="color:#94A3B8;">Present this code to the event organizer at the venue.</p>
                 </div>
                 """;
-            emailDispatcher.EnqueueEmail(user.Email, $"Ticket Confirmed: {title} ({order.CheckInCode})", html);
+            emailDispatcher.EnqueueEmail(user.Email, $"Ticket Confirmed: {title} ({checkInCode})", html);
         }
     }
 
-    public static async Task SendRefundedOrderSideEffectsAsync(
+    public static Task SendRefundedOrderSideEffectsAsync(
         TicketOrder order,
         Activity? activity,
         string? promotedUserId,
         INotificationService notifications,
         IWaitlistPromotionNotifier waitlistNotifier,
         CancellationToken ct)
-    {
-        await notifications.SendAsync(
+        => SendRefundedOrderSideEffectsAsync(
+            order.ActivityId,
+            activity?.Title ?? "DevMeet Event",
             order.UserId,
+            promotedUserId,
+            notifications,
+            waitlistNotifier,
+            ct);
+
+    public static async Task SendRefundedOrderSideEffectsAsync(
+        string activityId,
+        string activityTitle,
+        string userId,
+        string? promotedUserId,
+        INotificationService notifications,
+        IWaitlistPromotionNotifier waitlistNotifier,
+        CancellationToken ct)
+    {
+        var title = string.IsNullOrWhiteSpace(activityTitle) ? "DevMeet Event" : activityTitle;
+
+        await notifications.SendAsync(
+            userId,
             NotificationType.TicketRefunded,
-            $"Your ticket order for '{activity?.Title ?? "DevMeet Event"}' has been refunded.",
-            targetUrl: $"/activities/{order.ActivityId}",
+            $"Your ticket order for '{title}' has been refunded.",
+            targetUrl: $"/activities/{activityId}",
             ct: ct);
 
-        if (!string.IsNullOrWhiteSpace(promotedUserId) && activity is not null)
+        if (!string.IsNullOrWhiteSpace(promotedUserId))
         {
-            await waitlistNotifier.NotifyPromotedUserAsync(activity.Id, activity.Title, promotedUserId, ct);
+            await waitlistNotifier.NotifyPromotedUserAsync(activityId, title, promotedUserId, ct);
         }
     }
 }

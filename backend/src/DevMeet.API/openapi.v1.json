@@ -12,7 +12,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:2480/"
+      "url": "http://127.0.0.1:2342/"
     }
   ],
   "paths": {
@@ -42,6 +42,29 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/profiles/photos/{photoId}/image": {
+      "get": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesProfilesQueriesGetPhotoImageEndpoint",
+        "requestBody": {
+          "content": {
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/GetPhotoImageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -139,12 +162,50 @@
         }
       }
     },
+    "/api/profiles/photos": {
+      "delete": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesProfilesCommandsDeletePhotoEndpoint1",
+        "requestBody": {
+          "content": {
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/DeletePhotoRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeletePhotoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfstring"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
     "/api/profiles/{photoId}/photos": {
       "delete": {
         "tags": [
           "DevMeet.API"
         ],
-        "operationId": "DevMeetAPIFeaturesProfilesCommandsDeletePhotoEndpoint",
+        "operationId": "DevMeetAPIFeaturesProfilesCommandsDeletePhotoEndpoint2",
         "requestBody": {
           "content": {
             "*/*": {
@@ -238,12 +299,45 @@
         }
       }
     },
+    "/api/profiles/photos/set-main": {
+      "put": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesProfilesCommandsSetMainPhotoEndpoint1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMainPhotoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfstring"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
     "/api/profiles/{photoId}/setMain": {
       "put": {
         "tags": [
           "DevMeet.API"
         ],
-        "operationId": "DevMeetAPIFeaturesProfilesCommandsSetMainPhotoEndpoint",
+        "operationId": "DevMeetAPIFeaturesProfilesCommandsSetMainPhotoEndpoint2",
         "requestBody": {
           "content": {
             "*/*": {
@@ -396,6 +490,39 @@
         }
       }
     },
+    "/api/payments/payment-intent/{activityId}": {
+      "post": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesPaymentsCommandsCreateMobilePaymentIntentEndpoint",
+        "requestBody": {
+          "content": {
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMobilePaymentIntentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfMobilePaymentIntentResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
     "/api/payments/webhook": {
       "post": {
         "tags": [
@@ -481,6 +608,78 @@
           },
           "401": {
             "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/admin/outbox": {
+      "get": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesOutboxQueriesGetOutboxMessagesEndpoint",
+        "requestBody": {
+          "content": {
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/GetOutboxMessagesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfOutboxSummaryDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/admin/outbox/{id}/replay": {
+      "post": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesOutboxCommandsReplayOutboxMessageEndpoint",
+        "requestBody": {
+          "content": {
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayOutboxMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfstring"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -620,6 +819,75 @@
         }
       }
     },
+    "/api/notifications/push-tokens": {
+      "post": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesNotificationsCommandsRegisterPushTokenEndpoint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPushTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfPushTokenDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesNotificationsCommandsUnregisterPushTokenEndpoint",
+        "requestBody": {
+          "content": {
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/UnregisterPushTokenRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnregisterPushTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfPushTokenRemovedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
     "/api/account": {
       "get": {
         "tags": [
@@ -705,103 +973,86 @@
         }
       }
     },
-    "/api/buggy/not-found": {
+    "/api/comments/{activityId}": {
       "get": {
         "tags": [
           "DevMeet.API"
         ],
-        "operationId": "DevMeetAPIFeaturesDiagnosticsQueriesGetNotFoundEndpoint",
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/buggy/bad-request": {
-      "get": {
-        "tags": [
-          "DevMeet.API"
-        ],
-        "operationId": "DevMeetAPIFeaturesDiagnosticsQueriesGetBadRequestEndpoint",
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/buggy/server-error": {
-      "get": {
-        "tags": [
-          "DevMeet.API"
-        ],
-        "operationId": "DevMeetAPIFeaturesDiagnosticsQueriesGetServerErrorEndpoint",
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/buggy/unauthorized": {
-      "get": {
-        "tags": [
-          "DevMeet.API"
-        ],
-        "operationId": "DevMeetAPIFeaturesDiagnosticsQueriesGetUnauthorizedEndpoint1",
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/buggy/unauthorised": {
-      "get": {
-        "tags": [
-          "DevMeet.API"
-        ],
-        "operationId": "DevMeetAPIFeaturesDiagnosticsQueriesGetUnauthorizedEndpoint2",
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/buggy/forbidden": {
-      "get": {
-        "tags": [
-          "DevMeet.API"
-        ],
-        "operationId": "DevMeetAPIFeaturesDiagnosticsQueriesGetForbiddenEndpoint",
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/buggy/validation-error": {
-      "post": {
-        "tags": [
-          "DevMeet.API"
-        ],
-        "operationId": "DevMeetAPIFeaturesDiagnosticsQueriesGetValidationErrorEndpoint",
+        "operationId": "DevMeetAPIFeaturesCommentsQueriesGetActivityCommentsEndpoint",
         "requestBody": {
           "content": {
-            "application/json": {
+            "*/*": {
               "schema": {
-                "$ref": "#/components/schemas/ValidationErrorRequest"
+                "$ref": "#/components/schemas/GetActivityCommentsRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfListOfCommentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesCommentsCommandsPostActivityCommentEndpoint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostActivityCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfCommentDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/comments/ticket": {
+      "post": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesCommentsCommandsCreateCommentTicketEndpoint",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfCommentTicketResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         }
       }
@@ -829,6 +1080,140 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseOfListOfAuditLogDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/admin/dashboard": {
+      "get": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesAdminQueriesGetAdminDashboardEndpoint",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfAdminDashboardDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/admin/activities/{id}": {
+      "delete": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesAdminCommandsDeleteActivityAsAdminEndpoint",
+        "requestBody": {
+          "content": {
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteActivityAsAdminRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfstring"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/admin/email/test": {
+      "post": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesAdminCommandsSendTestEmailEndpoint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendTestEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfSendTestEmailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/admin/activities/{id}/toggle-cancel": {
+      "post": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesAdminCommandsToggleCancelActivityEndpoint",
+        "requestBody": {
+          "content": {
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleCancelActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfToggleCancelActivityResponse"
                 }
               }
             }
@@ -1004,32 +1389,6 @@
         }
       }
     },
-    "/api/admin/dashboard": {
-      "get": {
-        "tags": [
-          "DevMeet.API"
-        ],
-        "operationId": "DevMeetAPIFeaturesActivitiesQueriesGetAdminDashboardEndpoint",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseOfObject"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Forbidden"
-          }
-        }
-      }
-    },
     "/api/home": {
       "get": {
         "tags": [
@@ -1046,71 +1405,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/admin/activities/{id}": {
-      "delete": {
-        "tags": [
-          "DevMeet.API"
-        ],
-        "operationId": "DevMeetAPIFeaturesActivitiesCommandsDeleteActivityAsAdminEndpoint",
-        "requestBody": {
-          "content": {
-            "*/*": {
-              "schema": {
-                "$ref": "#/components/schemas/DeleteActivityAsAdminRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseOfstring"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Forbidden"
-          }
-        }
-      }
-    },
-    "/api/admin/activities/{id}/toggle-cancel": {
-      "post": {
-        "tags": [
-          "DevMeet.API"
-        ],
-        "operationId": "DevMeetAPIFeaturesActivitiesCommandsToggleCancelActivityEndpoint",
-        "requestBody": {
-          "content": {
-            "*/*": {
-              "schema": {
-                "$ref": "#/components/schemas/ToggleCancelActivityRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Forbidden"
           }
         }
       }
@@ -1144,6 +1438,42 @@
           },
           "401": {
             "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/activities/upload-cover": {
+      "post": {
+        "tags": [
+          "DevMeet.API"
+        ],
+        "operationId": "DevMeetAPIFeaturesActivitiesCommandsUploadActivityCoverEndpoint",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadActivityCoverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfUploadActivityCoverResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1302,6 +1632,252 @@
           }
         }
       },
+      "AdminActivitySummaryDto": {
+        "required": [
+          "id",
+          "title",
+          "category",
+          "city",
+          "date",
+          "price",
+          "maxCapacity",
+          "isCancelled",
+          "attendeesCount",
+          "hostDisplayName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "maxCapacity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isCancelled": {
+            "type": "boolean"
+          },
+          "attendeesCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hostDisplayName": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminDashboardDto": {
+        "required": [
+          "kpis",
+          "orders",
+          "activities",
+          "trackAnalytics"
+        ],
+        "type": "object",
+        "properties": {
+          "kpis": {
+            "$ref": "#/components/schemas/AdminKpisDto"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminOrderDto"
+            }
+          },
+          "activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminActivitySummaryDto"
+            }
+          },
+          "trackAnalytics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminTrackAnalyticsDto"
+            }
+          }
+        }
+      },
+      "AdminKpisDto": {
+        "required": [
+          "totalRevenue",
+          "paidOrdersCount",
+          "totalUsers",
+          "activeEventsCount",
+          "cancelledEventsCount"
+        ],
+        "type": "object",
+        "properties": {
+          "totalRevenue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "paidOrdersCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalUsers": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "activeEventsCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cancelledEventsCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AdminOrderDto": {
+        "required": [
+          "id",
+          "activityId",
+          "activityTitle",
+          "buyerDisplayName",
+          "buyerEmail",
+          "amount",
+          "currency",
+          "status",
+          "createdAt",
+          "paidAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "activityId": {
+            "type": "string"
+          },
+          "activityTitle": {
+            "type": "string"
+          },
+          "buyerDisplayName": {
+            "type": "string"
+          },
+          "buyerEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AdminTrackAnalyticsDto": {
+        "required": [
+          "track",
+          "eventsCount",
+          "attendeesCount",
+          "revenue"
+        ],
+        "type": "object",
+        "properties": {
+          "track": {
+            "type": "string"
+          },
+          "eventsCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "attendeesCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "revenue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "AdminUserDto": {
         "required": [
           "id",
@@ -1367,6 +1943,49 @@
               },
               {
                 "$ref": "#/components/schemas/ActivityDto"
+              }
+            ]
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApiResponseOfAdminDashboardDto": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AdminDashboardDto"
               }
             ]
           },
@@ -1453,6 +2072,92 @@
               },
               {
                 "$ref": "#/components/schemas/CheckoutSessionResult"
+              }
+            ]
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApiResponseOfCommentDto": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CommentDto"
+              }
+            ]
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApiResponseOfCommentTicketResponse": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CommentTicketResponse"
               }
             ]
           },
@@ -1678,6 +2383,48 @@
           }
         }
       },
+      "ApiResponseOfListOfCommentDto": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CommentDto"
+            }
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ApiResponseOfListOfFollowerProfileDto": {
         "required": [
           "statusCode",
@@ -1846,6 +2593,49 @@
           }
         }
       },
+      "ApiResponseOfMobilePaymentIntentResult": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MobilePaymentIntentResult"
+              }
+            ]
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ApiResponseOfNotificationsEnvelopeDto": {
         "required": [
           "statusCode",
@@ -1889,40 +2679,6 @@
           }
         }
       },
-      "ApiResponseOfObject": {
-        "required": [
-          "statusCode",
-          "succeeded",
-          "message",
-          "data"
-        ],
-        "type": "object",
-        "properties": {
-          "statusCode": {
-            "$ref": "#/components/schemas/HttpStatusCode"
-          },
-          "succeeded": {
-            "type": "boolean"
-          },
-          "message": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "data": { },
-          "meta": { },
-          "errors": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "ApiResponseOfOrderStatusDto": {
         "required": [
           "statusCode",
@@ -1951,6 +2707,49 @@
               },
               {
                 "$ref": "#/components/schemas/OrderStatusDto"
+              }
+            ]
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApiResponseOfOutboxSummaryDto": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OutboxSummaryDto"
               }
             ]
           },
@@ -2009,6 +2808,135 @@
           }
         }
       },
+      "ApiResponseOfPushTokenDto": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PushTokenDto"
+              }
+            ]
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApiResponseOfPushTokenRemovedDto": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PushTokenRemovedDto"
+              }
+            ]
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApiResponseOfSendTestEmailResponse": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SendTestEmailResponse"
+              }
+            ]
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ApiResponseOfstring": {
         "required": [
           "statusCode",
@@ -2034,6 +2962,92 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApiResponseOfToggleCancelActivityResponse": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ToggleCancelActivityResponse"
+              }
+            ]
+          },
+          "meta": { },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApiResponseOfUploadActivityCoverResponse": {
+        "required": [
+          "statusCode",
+          "succeeded",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UploadActivityCoverResponse"
+              }
             ]
           },
           "meta": { },
@@ -2312,6 +3326,65 @@
           }
         }
       },
+      "CommentDto": {
+        "required": [
+          "id",
+          "body",
+          "createdAt",
+          "userId",
+          "username",
+          "displayName",
+          "image"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "image": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CommentTicketResponse": {
+        "required": [
+          "ticket",
+          "expiresInSeconds"
+        ],
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string"
+          },
+          "expiresInSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "CreateActivityRequest": {
         "type": "object",
         "properties": {
@@ -2391,6 +3464,14 @@
         }
       },
       "CreateCheckoutRequest": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateMobilePaymentIntentRequest": {
         "type": "object",
         "properties": {
           "activityId": {
@@ -2580,6 +3661,14 @@
           }
         }
       },
+      "GetActivityCommentsRequest": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string"
+          }
+        }
+      },
       "GetActivityDetailsRequest": {
         "type": "object",
         "properties": {
@@ -2608,6 +3697,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "cursor": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "category": {
             "type": [
@@ -2730,6 +3825,34 @@
         "type": "object",
         "properties": {
           "orderId": {
+            "type": "string"
+          }
+        }
+      },
+      "GetOutboxMessagesRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "GetPhotoImageRequest": {
+        "type": "object",
+        "properties": {
+          "photoId": {
             "type": "string"
           }
         }
@@ -2913,6 +4036,60 @@
           }
         }
       },
+      "MobilePaymentIntentResult": {
+        "required": [
+          "orderId",
+          "paymentIntentId",
+          "clientSecret",
+          "publishableKey",
+          "customerId",
+          "ephemeralKeySecret",
+          "amount",
+          "currency",
+          "isSandbox"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "paymentIntentId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": "string"
+          },
+          "publishableKey": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ephemeralKeySecret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "isSandbox": {
+            "type": "boolean"
+          }
+        }
+      },
       "MyOrderDto": {
         "required": [
           "id",
@@ -3061,6 +4238,9 @@
           "id",
           "orderId",
           "activityId",
+          "activityTitle",
+          "amount",
+          "currency",
           "status",
           "isPaid",
           "checkInCode",
@@ -3075,6 +4255,20 @@
             "type": "string"
           },
           "activityId": {
+            "type": "string"
+          },
+          "activityTitle": {
+            "type": "string"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
             "type": "string"
           },
           "status": {
@@ -3098,6 +4292,114 @@
           }
         }
       },
+      "OutboxMessageDto": {
+        "required": [
+          "id",
+          "type",
+          "correlationId",
+          "occurredAtUtc",
+          "processedAtUtc",
+          "retryCount",
+          "nextRetryAtUtc",
+          "lastError",
+          "deadLetteredAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "occurredAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "processedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "retryCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nextRetryAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deadLetteredAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "OutboxSummaryDto": {
+        "required": [
+          "pendingCount",
+          "deadLetterCount",
+          "processedLast24hCount",
+          "messages"
+        ],
+        "type": "object",
+        "properties": {
+          "pendingCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "deadLetterCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "processedLast24hCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutboxMessageDto"
+            }
+          }
+        }
+      },
       "PhotoDto": {
         "required": [
           "id",
@@ -3117,6 +4419,52 @@
           }
         }
       },
+      "PostActivityCommentRequest": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        }
+      },
+      "PushTokenDto": {
+        "required": [
+          "id",
+          "token",
+          "platform",
+          "updatedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PushTokenRemovedDto": {
+        "required": [
+          "removed"
+        ],
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        }
+      },
       "RefundOrderRequest": {
         "type": "object",
         "properties": {
@@ -3125,10 +4473,70 @@
           }
         }
       },
+      "RegisterPushTokenRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ReplayOutboxMessageRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
       "SandboxCompleteOrderRequest": {
         "type": "object",
         "properties": {
           "orderId": {
+            "type": "string"
+          }
+        }
+      },
+      "SendTestEmailRequest": {
+        "type": "object",
+        "properties": {
+          "toEmail": {
+            "type": "string"
+          }
+        }
+      },
+      "SendTestEmailResponse": {
+        "required": [
+          "sent",
+          "toEmail",
+          "fromEmail",
+          "provider",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean"
+          },
+          "toEmail": {
+            "type": "string"
+          },
+          "fromEmail": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "message": {
             "type": "string"
           }
         }
@@ -3183,6 +4591,28 @@
           }
         }
       },
+      "ToggleCancelActivityResponse": {
+        "required": [
+          "isCancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "isCancelled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UnregisterPushTokenRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UpdateAttendanceRequest": {
         "type": "object",
         "properties": {
@@ -3202,6 +4632,29 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "UploadActivityCoverRequest": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/IFormFile"
+          }
+        }
+      },
+      "UploadActivityCoverResponse": {
+        "required": [
+          "url",
+          "publicId"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "publicId": {
+            "type": "string"
           }
         }
       },
@@ -3323,14 +4776,14 @@
             }
           }
         }
-      },
-      "ValidationErrorRequest": {
-        "type": "object",
-        "properties": {
-          "requiredField": {
-            "type": "string"
-          }
-        }
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "description": "Enter Keycloak Bearer token as: `Bearer {your-token}`",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   },
