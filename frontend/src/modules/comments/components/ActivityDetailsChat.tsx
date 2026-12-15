@@ -72,15 +72,21 @@ export default function ActivityDetailsChat({
             <DotIcon
               sx={{
                 fontSize: '10px !important',
-                color: `${isConnected || isLoggedIn ? tokens.teal : tokens.textMuted} !important`,
+                color: `${isConnected ? tokens.teal : isLoggedIn ? tokens.gold : tokens.textMuted} !important`,
               }}
             />
           }
-          label={isConnected ? 'Live Chat' : isLoggedIn ? 'Live' : 'Sign in to chat'}
+          label={isConnected ? 'Live Chat' : isLoggedIn ? 'Connecting...' : 'Sign in to chat'}
           sx={{
-            bgcolor: isConnected || isLoggedIn ? `${tokens.teal}1a` : 'rgba(255,255,255,0.05)',
-            color: isConnected || isLoggedIn ? tokens.teal : tokens.textSecondary,
-            border: `1px solid ${isConnected || isLoggedIn ? `${tokens.teal}44` : tokens.border}`,
+            bgcolor: isConnected
+              ? `${tokens.teal}1a`
+              : isLoggedIn
+                ? `${tokens.gold}1a`
+                : 'rgba(255,255,255,0.05)',
+            color: isConnected ? tokens.teal : isLoggedIn ? tokens.gold : tokens.textSecondary,
+            border: `1px solid ${
+              isConnected ? `${tokens.teal}44` : isLoggedIn ? `${tokens.gold}44` : tokens.border
+            }`,
           }}
         />
       </Box>

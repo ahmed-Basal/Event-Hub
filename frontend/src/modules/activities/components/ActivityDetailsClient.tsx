@@ -76,13 +76,54 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
     queryKey: ['activities', activityId],
     queryFn: () => activitiesApi.details(activityId),
     initialData: initialActivity ?? undefined,
+    initialDataUpdatedAt: 0,
   });
 
   const attendMutation = useMutation({
     mutationFn: () => activitiesApi.attend(activityId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['activities', activityId] });
-      queryClient.invalidateQueries({ queryKey: ['activities'] });
+    onSuccess: async () => {
+      if (currentUser) {
+        queryClient.setQueryData<Activity | undefined>(['activities', activityId], (prev) => {
+          if (!prev) return prev;
+          if (prev.hostUsername === currentUser.username) {
+            return { ...prev, isCancelled: !prev.isCancelled };
+          }
+          const alreadyGoing = prev.attendees.some((a) => a.username === currentUser.username);
+          if (alreadyGoing) {
+            return {
+              ...prev,
+              attendees: prev.attendees.filter((a) => a.username !== currentUser.username),
+            };
+          }
+          const isFull = Boolean(prev.maxCapacity && prev.attendees.length >= prev.maxCapacity);
+          if (isFull) {
+            const nextWaitlisted = !prev.isWaitlisted;
+            return {
+              ...prev,
+              isWaitlisted: nextWaitlisted,
+              waitlistCount: Math.max(0, (prev.waitlistCount ?? 0) + (nextWaitlisted ? 1 : -1)),
+            };
+          }
+          return {
+            ...prev,
+            attendees: [
+              ...prev.attendees,
+              {
+                username: currentUser.username,
+                displayName: currentUser.displayName,
+                image: currentUser.image ?? null,
+                isHost: false,
+                following: false,
+                followersCount: 0,
+                followingCount: 0,
+              },
+            ],
+          };
+        });
+      }
+      await queryClient.invalidateQueries({ queryKey: ['activities', activityId], refetchType: 'active' });
+      await queryClient.invalidateQueries({ queryKey: ['activities'] });
+      router.refresh();
       toast.success('Updated event status!');
     },
   });
@@ -184,7 +225,7 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                 sx={{
                   position: 'absolute',
                   inset: 0,
-                  background: `linear-gradient(to top, ${tokens.bg}f2 8%, ${tokens.bg}55 55%, transparent 100%)`,
+                  background: `linear-gradient(to top, rgba(10, 14, 26, 0.96) 0%, rgba(10, 14, 26, 0.78) 52%, rgba(10, 14, 26, 0.28) 100%)`,
                   display: 'flex',
                   alignItems: 'flex-end',
                   justifyContent: 'space-between',
@@ -194,24 +235,34 @@ export default function ActivityDetailsClient({ activityId, initialActivity }: P
                 }}
               >
                 <Box>
-                  <Typography variant="h4" fontWeight={800}>
+                  <Typography
+                    variant="h4"
+                    fontWeight={800}
+                    sx={{ color: '#FFFFFF', textShadow: '0 2px 10px rgba(0, 0, 0, 0.7)' }}
+                  >
                     {activity.title}
                   </Typography>
-                  <Typography variant="subtitle1" color="text.secondary">
+                  <Typography
+                    variant="subtitle1"
+                    sx={{ color: '#E2E8F0', fontWeight: 500, textShadow: '0 1px 6px rgba(0, 0, 0, 0.8)' }}
+                  >
                     {mounted ? formatLocalDateTime(activity.date) : formatUtcDateTime(activity.date)}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography
+                    variant="body2"
+                    sx={{ color: '#CBD5E1', textShadow: '0 1px 6px rgba(0, 0, 0, 0.8)' }}
+                  >
                     Hosted by{' '}
                     {activity.hostUsername ? (
                       <Box
                         component={Link}
                         href={`/profiles/${encodeURIComponent(activity.hostUsername)}`}
-                        sx={{ color: tokens.primaryLight, fontWeight: 700, textDecoration: 'none' }}
+                        sx={{ color: '#7DD3FC', fontWeight: 700, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
                       >
                         {activity.hostDisplayName || activity.hostUsername}
                       </Box>
                     ) : (
-                      <Box component="span" sx={{ color: tokens.primaryLight, fontWeight: 700 }}>
+                      <Box component="span" sx={{ color: '#7DD3FC', fontWeight: 700 }}>
                         {activity.hostDisplayName || 'Organizer'}
                       </Box>
                     )}

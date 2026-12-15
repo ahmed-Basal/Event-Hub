@@ -155,7 +155,12 @@ export default function NavBar() {
               >
                 <GroupsIcon sx={{ color: '#FFFFFF', fontSize: 22 }} />
               </Box>
-              <Typography variant="h6" fontWeight={800} letterSpacing="-0.02em">
+              <Typography
+                variant="h6"
+                fontWeight={800}
+                letterSpacing="-0.02em"
+                sx={{ fontSize: { xs: '1.05rem', sm: '1.25rem' }, whiteSpace: 'nowrap' }}
+              >
                 DevMeet
               </Typography>
             </Box>
@@ -187,7 +192,7 @@ export default function NavBar() {
           </Box>
 
           {/* Right: SSE Notifications + User Menu / Auth Buttons */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.75, sm: 1.5 }, ml: 1 }}>
             {isLoggedIn && currentUser ? (
               <>
                 <NotificationBell />
@@ -235,6 +240,9 @@ export default function NavBar() {
                     <Typography variant="caption" color="text.secondary" noWrap display="block">
                       @{currentUser.username}
                     </Typography>
+                    <Box sx={{ mt: 0.6, display: 'inline-block', px: 1, py: 0.15, borderRadius: '6px', bgcolor: `${tokens.primary}22`, border: `1px solid ${tokens.primary}55`, color: tokens.primaryLight, fontSize: '0.68rem', fontWeight: 700 }}>
+                      {isAdmin ? 'Admin' : canHost ? 'Organizer' : roles.includes('Moderator') ? 'Moderator' : 'Member'}
+                    </Box>
                   </Box>
                   <Divider sx={{ my: 0.5 }} />
                   <MenuItem

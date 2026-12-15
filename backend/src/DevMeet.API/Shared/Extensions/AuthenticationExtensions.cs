@@ -62,6 +62,15 @@ public static class AuthenticationExtensions
                         ?? context.Request.Query["ticket"].FirstOrDefault();
 
                     if (string.IsNullOrWhiteSpace(tokenOrTicket))
+                    {
+                        var authHeader = context.Request.Headers.Authorization.ToString();
+                        if (authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                        {
+                            tokenOrTicket = authHeader["Bearer ".Length..].Trim();
+                        }
+                    }
+
+                    if (string.IsNullOrWhiteSpace(tokenOrTicket))
                         return;
 
                     // Stateless DataProtection-backed ticket (works across serverless container instances)

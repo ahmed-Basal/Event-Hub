@@ -246,7 +246,7 @@ export default function AdminDashboardClient() {
                     }}
                   />
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
-                    {track.eventsCount} events • {track.attendeesCount} attendees
+                    {track.eventsCount} {track.eventsCount === 1 ? 'event' : 'events'} • {track.attendeesCount} {track.attendeesCount === 1 ? 'attendee' : 'attendees'}
                   </Typography>
                 </Box>
               </Grid>

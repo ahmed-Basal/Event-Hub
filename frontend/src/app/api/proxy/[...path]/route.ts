@@ -134,6 +134,14 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
       cache: 'no-store',
     });
 
+    const upstreamContentType = upstream.headers.get('content-type') ?? '';
+    if (upstream.status === 403 && upstreamContentType.toLowerCase().includes('text/html')) {
+      return NextResponse.json(
+        { message: 'DevMeet API is temporarily unavailable. Please try again in a moment.' },
+        { status: 503, headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+      );
+    }
+
     const isNullBodyStatus = upstream.status === 204 || upstream.status === 304;
     const responseBody = isNullBodyStatus ? null : await upstream.arrayBuffer();
 
@@ -141,10 +149,10 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
       status: upstream.status,
     });
 
-    const upstreamContentType = upstream.headers.get('content-type');
     if (upstreamContentType) {
       response.headers.set('content-type', upstreamContentType);
     }
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     if (shouldRefreshCookie && activeSession) {
       setSessionCookie(response, activeSession, getPublicOrigin(request));

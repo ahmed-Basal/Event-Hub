@@ -112,15 +112,11 @@ export function getAvailabilityInfo(activity: Pick<Activity, 'maxCapacity' | 'at
 export const ACTIVITY_CATEGORIES = [
   { label: 'Backend', value: 'backend' },
   { label: 'Frontend', value: 'frontend' },
-  { label: 'DevOps', value: 'devops' },
-  { label: 'Cybersecurity', value: 'cybersecurity' },
-  { label: 'Data Analysis', value: 'dataanalysis' },
-  { label: 'Drinks', value: 'drinks' },
-  { label: 'Culture', value: 'culture' },
-  { label: 'Film', value: 'film' },
-  { label: 'Food', value: 'food' },
-  { label: 'Music', value: 'music' },
-  { label: 'Travel', value: 'travel' },
+  { label: 'AI & Machine Learning', value: 'ai' },
+  { label: 'DevOps & Cloud', value: 'devops' },
+  { label: 'Cybersecurity', value: 'security' },
+  { label: 'Data & Analytics', value: 'data' },
+  { label: 'Mobile', value: 'mobile' },
 ] as const;
 
 export function getCategoryImage(category?: string, customImage?: string | null): string {
@@ -128,11 +124,24 @@ export function getCategoryImage(category?: string, customImage?: string | null)
     return customImage;
   }
   const normalized = (category || 'backend').toLowerCase().replace(/\s+/g, '');
-  const known = [
-    'backend', 'frontend', 'devops', 'cybersecurity', 'dataanalysis',
-    'drinks', 'culture', 'film', 'food', 'music', 'travel',
-  ];
-  return known.includes(normalized)
-    ? `/images/categoryImages/${normalized}.jpg`
-    : '/images/categoryImages/backend.jpg';
+  const imageMap: Record<string, string> = {
+    backend: 'backend',
+    frontend: 'frontend',
+    mobile: 'frontend',
+    devops: 'devops',
+    cloud: 'devops',
+    security: 'cybersecurity',
+    cybersecurity: 'cybersecurity',
+    ai: 'dataanalysis',
+    data: 'dataanalysis',
+    dataanalysis: 'dataanalysis',
+    drinks: 'drinks',
+    culture: 'culture',
+    film: 'film',
+    food: 'food',
+    music: 'music',
+    travel: 'travel',
+  };
+  const file = imageMap[normalized] ?? 'backend';
+  return `/images/categoryImages/${file}.jpg`;
 }

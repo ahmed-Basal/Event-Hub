@@ -10,11 +10,13 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   CircularProgress,
+  Divider,
   Stack,
   Typography,
 } from '@mui/material';
-import { LockOpen as LockOpenIcon } from '@mui/icons-material';
+import { Bolt as BoltIcon, LockOpen as LockOpenIcon } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import FormTextField from '@/ui/form/FormTextField';
 import FormPasswordField from '@/ui/form/FormPasswordField';
@@ -29,6 +31,12 @@ const CALLBACK_ERROR_MESSAGES: Record<string, string> = {
   state_mismatch: 'Your sign-in session expired or could not be verified. Please try again.',
   token_exchange_failed: 'Could not complete Keycloak authentication. Please try again.',
 };
+
+const QUICK_KEYCLOAK_ROLES = [
+  { role: 'Admin', email: 'admin@test.com', password: 'Pa$$w0rd', accent: '#F43F5E' },
+  { role: 'Organizer', email: 'sara@test.com', password: 'Pa$$w0rd', accent: '#0EA5E9' },
+  { role: 'Attendee', email: 'bob@test.com', password: 'Pa$$w0rd', accent: '#14B8A6' },
+] as const;
 
 export default function LoginForm() {
   const router = useRouter();
@@ -46,6 +54,7 @@ export default function LoginForm() {
   const {
     control,
     handleSubmit,
+    setValue,
     formState: { isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -149,6 +158,69 @@ export default function LoginForm() {
           >
             {isSubmitting ? <CircularProgress size={22} color="inherit" /> : 'Sign In'}
           </Button>
+
+          <Divider sx={{ borderColor: tokens.border }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: tokens.textSecondary }}>
+              <BoltIcon sx={{ fontSize: 15, color: tokens.gold }} />
+              <Typography variant="caption" fontWeight={700}>
+                Quick Role Login
+              </Typography>
+            </Box>
+          </Divider>
+
+          <Stack spacing={1}>
+            {QUICK_KEYCLOAK_ROLES.map((item) => (
+              <Box
+                key={item.role}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1,
+                  p: 1.1,
+                  borderRadius: '10px',
+                  bgcolor: tokens.surface2,
+                  border: `1px solid ${tokens.border}`,
+                }}
+              >
+                <Box sx={{ minWidth: 0 }}>
+                  <Chip
+                    label={item.role}
+                    size="small"
+                    sx={{
+                      height: 20,
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      mb: 0.35,
+                      bgcolor: `${item.accent}22`,
+                      color: item.accent,
+                      border: `1px solid ${item.accent}55`,
+                    }}
+                  />
+                  <Typography
+                    variant="caption"
+                    display="block"
+                    sx={{ fontFamily: 'monospace', fontSize: '0.7rem', color: tokens.textSecondary }}
+                  >
+                    {item.email} / {item.password}
+                  </Typography>
+                </Box>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setValue('email', item.email);
+                    setValue('password', item.password);
+                    void onSubmit({ email: item.email, password: item.password });
+                  }}
+                  sx={{ flexShrink: 0, fontSize: '0.72rem', textTransform: 'none', borderRadius: '8px' }}
+                >
+                  Login
+                </Button>
+              </Box>
+            ))}
+          </Stack>
         </Stack>
       </Box>
     </AuthCardLayout>

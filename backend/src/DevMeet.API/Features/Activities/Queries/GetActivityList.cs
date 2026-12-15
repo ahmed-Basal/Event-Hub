@@ -43,7 +43,12 @@ public sealed class GetActivityListEndpoint(
         if (!string.IsNullOrWhiteSpace(req.Category) && !req.Category.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
             var cat = req.Category.Trim().ToLower();
-            query = query.Where(a => a.Category.ToLower() == cat);
+            if (cat is "security" or "cybersecurity")
+                query = query.Where(a => a.Category.ToLower() == "security" || a.Category.ToLower() == "cybersecurity");
+            else if (cat is "data" or "dataanalysis")
+                query = query.Where(a => a.Category.ToLower() == "data" || a.Category.ToLower() == "dataanalysis");
+            else
+                query = query.Where(a => a.Category.ToLower() == cat);
         }
 
         if (!string.IsNullOrWhiteSpace(req.Status) && req.Status.Equals("hosting", StringComparison.OrdinalIgnoreCase))

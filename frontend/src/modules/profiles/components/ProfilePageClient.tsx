@@ -183,26 +183,36 @@ export default function ProfilePageClient({ username, initialProfile }: Props) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* Neil-style ProfileHeader */}
-      <Paper sx={{ p: 4, borderRadius: '18px' }}>
+      <Paper sx={{ p: { xs: 2.5, sm: 4 }, borderRadius: '18px', overflow: 'hidden' }}>
         <Grid container spacing={3} alignItems="center">
           <Grid size={{ xs: 12, md: 8 }}>
-            <Stack direction="row" spacing={3} alignItems="center">
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={{ xs: 2, sm: 3 }}
+              alignItems="center"
+              sx={{ textAlign: { xs: 'center', sm: 'left' } }}
+            >
               <UserAvatar
                 src={profile.image}
                 name={profile.displayName}
                 sx={{
-                  width: 128,
-                  height: 128,
-                  fontSize: '2.4rem',
+                  width: { xs: 88, sm: 128 },
+                  height: { xs: 88, sm: 128 },
+                  fontSize: { xs: '1.8rem', sm: '2.4rem' },
+                  flexShrink: 0,
                   border: `3px solid ${tokens.primary}`,
                   boxShadow: tokens.shadowPrimary,
                 }}
               />
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <Typography variant="h4" fontWeight={800}>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0, maxWidth: '100%' }}>
+                <Typography
+                  variant="h4"
+                  fontWeight={800}
+                  sx={{ fontSize: { xs: '1.5rem', sm: '2.125rem' }, overflowWrap: 'anywhere' }}
+                >
                   {profile.displayName}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
                   @{profile.username}
                 </Typography>
                 {profile.following && (
@@ -211,6 +221,7 @@ export default function ProfilePageClient({ username, initialProfile }: Props) {
                     size="small"
                     sx={{
                       width: 'fit-content',
+                      mx: { xs: 'auto', sm: 0 },
                       bgcolor: `${tokens.teal}22`,
                       color: tokens.teal,
                       border: `1px solid ${tokens.teal}55`,

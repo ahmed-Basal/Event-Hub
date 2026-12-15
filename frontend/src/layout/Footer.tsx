@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { Box, Chip, Container, Divider, Typography } from '@mui/material';
 import { Groups as GroupsIcon } from '@mui/icons-material';
 import { tokens } from '@/theme/tokens';
+import { useAccount } from '@modules/identity';
 
 export default function Footer() {
+  const { currentUser, isLoggedIn } = useAccount();
   return (
     <Box
       component="footer"
@@ -73,9 +75,15 @@ export default function Footer() {
             <Typography component={Link} href="/tickets" variant="body2" sx={{ color: tokens.textSecondary, textDecoration: 'none', '&:hover': { color: tokens.primaryLight } }}>
               My Tickets
             </Typography>
-            <Typography component={Link} href="/login" variant="body2" sx={{ color: tokens.textSecondary, textDecoration: 'none', '&:hover': { color: tokens.primaryLight } }}>
-              Sign In
-            </Typography>
+            {isLoggedIn && currentUser ? (
+              <Typography component={Link} href={`/profiles/${encodeURIComponent(currentUser.username)}`} variant="body2" sx={{ color: tokens.textSecondary, textDecoration: 'none', '&:hover': { color: tokens.primaryLight } }}>
+                My Profile
+              </Typography>
+            ) : (
+              <Typography component={Link} href="/login" variant="body2" sx={{ color: tokens.textSecondary, textDecoration: 'none', '&:hover': { color: tokens.primaryLight } }}>
+                Sign In
+              </Typography>
+            )}
           </Box>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
