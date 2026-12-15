@@ -1,10 +1,18 @@
 # Render.com Blueprint for DevMeet Egypt (.NET 11 API + Hangfire Background Jobs)
-# Deploy free (no credit card): https://dashboard.render.com/blueprint/new
+# 100% Free Tier (no credit card): https://dashboard.render.com/blueprint/new
+#
+# Zero-rebuild guarantee:
+#   `autoDeploy: false` prevents Render from automatically rebuilding/restarting
+#   your live CV demo on every git push (saves 100% of free build minutes and
+#   keeps the API stable while recruiters browse). Trigger deploys manually only
+#   when you intentionally release an update.
 services:
   - type: web
     name: devmeet-api
     runtime: docker
     plan: free
+    region: frankfurt
+    autoDeploy: false
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /health/live
@@ -15,6 +23,23 @@ services:
         value: "8080"
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
+      # ── .NET Memory Hardening for 512 MB Free Container (prevents OOM restarts) ──
+      - key: DOTNET_gcServer
+        value: "0"
+      - key: DOTNET_GCHeapHardLimit
+        value: "0x16000000"
+      - key: DOTNET_TieredPGO
+        value: "0"
+      # ── Hangfire Free-Tier Sizing (1 worker keeps RAM & Supabase pool low) ──
+      - key: Hangfire__Enabled
+        value: "true"
+      - key: Hangfire__WorkerCount
+        value: "1"
+      - key: Hangfire__DashboardUser
+        value: admin
+      - key: Hangfire__DashboardPassword
+        generateValue: true
+      # ── Idempotent Startup Migrations & Seeding (safe across restarts) ──
       - key: ApplyMigrationsOnStartup
         value: "true"
       - key: Seeding__Enabled
@@ -23,6 +48,18 @@ services:
         value: "true"
       - key: ForwardedHeaders__TrustAllProxies
         value: "true"
+      # ── Built-in Portfolio Demo Auth (1-Click Role Login without self-hosted Keycloak) ──
+      - key: DemoAuth__Enabled
+        value: "true"
+      - key: DemoAuth__SigningKey
+        generateValue: true
+      - key: DemoAuth__Issuer
+        value: devmeet-demo
+      - key: DemoAuth__Audience
+        value: devmeet-api
+      - key: DemoAuth__AccessTokenLifetimeMinutes
+        value: "480"
+      # ── Optional External OIDC (Clerk/Keycloak) ──
       - key: Keycloak__Authority
         value: https://selected-gelding-8982.clerk.accounts.dev
       - key: Keycloak__ValidIssuer
@@ -31,18 +68,15 @@ services:
         value: ""
       - key: Keycloak__RequireHttpsMetadata
         value: "true"
+      # ── CORS & Frontend URL (set these to your exact https://<app>.vercel.app URL) ──
       - key: Cors__AllowedOrigins__0
-        value: https://devmeet-egypt-web.azurewebsites.net
-      - key: Cors__AllowedOrigins__1
-        value: https://devmeet-egypt-mobile.azurewebsites.net
+        sync: false
       - key: ClientAppUrl
-        value: https://devmeet-egypt-web.azurewebsites.net
+        sync: false
+      # ── Database (paste Supabase PostgreSQL Session Pooler URI, port 5432) ──
       - key: ConnectionStrings__DefaultConnection
         sync: false
-      - key: Hangfire__DashboardUser
-        value: admin
-      - key: Hangfire__DashboardPassword
-        sync: false
+      # ── Optional Integrations (leave empty if unused in demo) ──
       - key: Stripe__SecretKey
         sync: false
       - key: Stripe__WebhookSecret
@@ -50,9 +84,9 @@ services:
       - key: Brevo__ApiKey
         sync: false
       - key: Brevo__FromEmail
-        sync: false
+        value: noreply@devmeet-egypt.com
       - key: Brevo__ReplyToEmail
-        sync: false
+        value: support@devmeet-egypt.com
       - key: CloudinarySettings__CloudName
         sync: false
       - key: CloudinarySettings__ApiKey

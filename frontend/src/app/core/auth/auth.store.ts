@@ -198,24 +198,34 @@ export const AuthStore = signalStore(
       async loginWithCredentials(emailOrUsername: string, password: string): Promise<boolean> {
         patchState(store, { loading: true, error: null });
         try {
-          const body = new HttpParams()
-            .set('grant_type', 'password')
-            .set('client_id', environment.keycloakClientId)
-            .set('username', emailOrUsername.trim())
-            .set('password', password)
-            .set('scope', 'openid profile email');
+          let tokens: TokenEnvelope;
+          if (environment.authMode === 'demo') {
+            tokens = await firstValueFrom(
+              http.post<TokenEnvelope>(`${environment.apiUrl}/auth/demo-token`, {
+                emailOrUsername: emailOrUsername.trim(),
+                password,
+              }),
+            );
+          } else {
+            const body = new HttpParams()
+              .set('grant_type', 'password')
+              .set('client_id', environment.keycloakClientId)
+              .set('username', emailOrUsername.trim())
+              .set('password', password)
+              .set('scope', 'openid profile email');
 
-          const tokens = await firstValueFrom(
-            http.post<TokenEnvelope>(
-              `${environment.keycloakIssuer}/protocol/openid-connect/token`,
-              body.toString(),
-              {
-                headers: new HttpHeaders({
-                  'Content-Type': 'application/x-www-form-urlencoded',
-                }),
-              },
-            ),
-          );
+            tokens = await firstValueFrom(
+              http.post<TokenEnvelope>(
+                `${environment.keycloakIssuer}/protocol/openid-connect/token`,
+                body.toString(),
+                {
+                  headers: new HttpHeaders({
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                  }),
+                },
+              ),
+            );
+          }
 
           const expiresAt = Date.now() + (tokens.expires_in ?? 300) * 1000;
           patchState(store, {
@@ -227,7 +237,7 @@ export const AuthStore = signalStore(
 
           const user = await fetchCurrentUser();
           if (!user) {
-            throw new Error('Signed in with Keycloak, but failed to sync DevMeet account.');
+            throw new Error('Signed in, but failed to sync DevMeet account.');
           }
           toast.success(`Welcome back, ${user.displayName}`);
           return true;
@@ -236,7 +246,9 @@ export const AuthStore = signalStore(
             (err as { error?: { error_description?: string; message?: string } })?.error
               ?.error_description ||
             (err as { error?: { message?: string } })?.error?.message ||
-            'Invalid credentials or Keycloak server is offline.';
+            (environment.authMode === 'demo'
+              ? 'Invalid demo credentials or API server is waking up. Please try again.'
+              : 'Invalid credentials or Keycloak server is offline.');
           patchState(store, { loading: false, error: msg });
           toast.error(msg, 'Sign In Failed');
           return false;

@@ -29,7 +29,11 @@ static string? NormalizePostgresConnectionString(string? raw)
         Database = uri.AbsolutePath.TrimStart('/'),
         Username = Uri.UnescapeDataString(userInfo[0]),
         Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
-        SslMode = SslMode.Require
+        SslMode = SslMode.Require,
+        MaxPoolSize = 8,
+        MinPoolSize = 0,
+        ConnectionIdleLifetime = 60,
+        Timeout = 15,
     };
 
     if (string.IsNullOrWhiteSpace(builder.Database))

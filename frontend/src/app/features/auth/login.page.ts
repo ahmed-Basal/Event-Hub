@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
@@ -43,24 +44,30 @@ function sanitizeReturnTo(raw: string | undefined, fallback = '/activities'): st
               Sign in to DevMeet
             </h1>
             <p class="mt-1 text-sm" style="color: var(--dm-text-secondary)">
-              Authenticate via Keycloak OIDC PKCE, direct credentials, or 1-click Quick Role Login.
+              @if (isDemoMode) {
+                Sign in with direct demo credentials or click any role card for instant 1-click access.
+              } @else {
+                Authenticate via Keycloak OIDC PKCE, direct credentials, or 1-click Quick Role Login.
+              }
             </p>
           </div>
 
-          <button
-            type="button"
-            (click)="loginWithPkce()"
-            class="dm-btn-secondary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm"
-          >
-            <dm-icon name="shield" [size]="16" />
-            <span>Continue with Keycloak SSO (PKCE)</span>
-          </button>
+          @if (!isDemoMode) {
+            <button
+              type="button"
+              (click)="loginWithPkce()"
+              class="dm-btn-secondary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm"
+            >
+              <dm-icon name="shield" [size]="16" />
+              <span>Continue with Keycloak SSO (PKCE)</span>
+            </button>
 
-          <div class="my-6 flex items-center gap-3 text-xs" style="color: var(--dm-text-muted)">
-            <div class="h-px flex-1" style="background: var(--dm-border)"></div>
-            <span>OR DIRECT CREDENTIALS</span>
-            <div class="h-px flex-1" style="background: var(--dm-border)"></div>
-          </div>
+            <div class="my-6 flex items-center gap-3 text-xs" style="color: var(--dm-text-muted)">
+              <div class="h-px flex-1" style="background: var(--dm-border)"></div>
+              <span>OR DIRECT CREDENTIALS</span>
+              <div class="h-px flex-1" style="background: var(--dm-border)"></div>
+            </div>
+          }
 
           <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-4">
             <label class="block">
@@ -221,6 +228,7 @@ export class LoginPageComponent {
 
   readonly returnTo = input<string>();
   readonly quickRole = signal<string | null>(null);
+  readonly isDemoMode = environment.authMode === 'demo';
 
   readonly demoAccounts: readonly QuickDemoRole[] = [
     {

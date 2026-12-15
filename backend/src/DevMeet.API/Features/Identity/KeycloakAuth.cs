@@ -15,6 +15,19 @@ public sealed class KeycloakOptions
     public string? ValidIssuer { get; set; }
 }
 
+public sealed class DemoAuthOptions
+{
+    public const string SectionName = "DemoAuth";
+    public bool Enabled { get; set; } = false;
+    public string SigningKey { get; set; } = string.Empty;
+    public string Issuer { get; set; } = "devmeet-demo";
+    public string Audience { get; set; } = "devmeet-api";
+    public int AccessTokenLifetimeMinutes { get; set; } = 480;
+    public string DefaultPassword { get; set; } = "Pa$$w0rd";
+
+    public bool IsActive => Enabled && SigningKey.Trim().Length >= 32;
+}
+
 public interface ICurrentUser
 {
     string UserId { get; }

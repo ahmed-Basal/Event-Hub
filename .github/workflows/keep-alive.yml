@@ -1,0 +1,31 @@
+name: Live Demo Health & Keep-Alive
+
+# Optional backup monitor (use UptimeRobot free tier as your primary 24/7 monitor).
+# Activates automatically once you add repository variable LIVE_API_URL
+# (Settings -> Secrets and variables -> Actions -> Variables), e.g.:
+#   LIVE_API_URL = https://devmeet-api.onrender.com
+
+on:
+  schedule:
+    # Daily DB readiness check (06:00 UTC) so Supabase Free never auto-pauses after 7 idle days
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    if: ${{ vars.LIVE_API_URL != '' }}
+    steps:
+      - name: Check API Liveness (/health/live)
+        run: |
+          URL="${{ vars.LIVE_API_URL }}"
+          URL="${URL%/}"
+          curl --fail --silent --show-error --max-time 60 "${URL}/health/live"
+          echo ""
+
+      - name: Check API + Database Readiness (/health/ready)
+        run: |
+          URL="${{ vars.LIVE_API_URL }}"
+          URL="${URL%/}"
+          curl --fail --silent --show-error --max-time 60 "${URL}/health/ready"
+          echo ""

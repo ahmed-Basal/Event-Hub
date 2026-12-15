@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { AuthStore } from '../../core/auth/auth.store';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 
@@ -20,17 +21,31 @@ import { IconComponent } from '../../shared/ui/icon/icon.component';
           Create Your DevMeet Account
         </h1>
         <p class="mt-2 text-sm leading-relaxed" style="color: var(--dm-text-secondary)">
-          Account creation is secured through Keycloak OIDC PKCE so passwords and MFA keys never touch the frontend bundle.
+          @if (isDemoMode) {
+            This live portfolio environment comes pre-seeded with Admin, Organizer, Host, and Attendee accounts for instant 1-click access.
+          } @else {
+            Account creation is secured through Keycloak OIDC PKCE so passwords and MFA keys never touch the frontend bundle.
+          }
         </p>
 
-        <button
-          type="button"
-          (click)="registerWithKeycloak()"
-          class="dm-btn-primary mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm"
-        >
-          <span>Register via Keycloak SSO</span>
-          <dm-icon name="arrow-right" [size]="15" />
-        </button>
+        @if (isDemoMode) {
+          <a
+            routerLink="/login"
+            class="dm-btn-primary mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm"
+          >
+            <span>Open 1-Click Demo Role Login</span>
+            <dm-icon name="arrow-right" [size]="15" />
+          </a>
+        } @else {
+          <button
+            type="button"
+            (click)="registerWithKeycloak()"
+            class="dm-btn-primary mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm"
+          >
+            <span>Register via Keycloak SSO</span>
+            <dm-icon name="arrow-right" [size]="15" />
+          </button>
+        }
 
         <p class="mt-6 text-xs" style="color: var(--dm-text-secondary)">
           Already have an account?
@@ -44,6 +59,7 @@ import { IconComponent } from '../../shared/ui/icon/icon.component';
 })
 export class RegisterPageComponent {
   private readonly auth = inject(AuthStore);
+  readonly isDemoMode = environment.authMode === 'demo';
 
   registerWithKeycloak(): void {
     void this.auth.loginWithKeycloakPkce('/activities');

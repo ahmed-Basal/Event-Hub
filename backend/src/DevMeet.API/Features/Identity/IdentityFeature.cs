@@ -10,6 +10,7 @@ public sealed class IdentityFeature : IFeatureInstaller
     public void Install(IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<KeycloakOptions>().BindConfiguration(KeycloakOptions.SectionName);
+        services.AddOptions<DemoAuthOptions>().BindConfiguration(DemoAuthOptions.SectionName);
         services.AddOptions<BrevoSettings>().BindConfiguration(BrevoSettings.SectionName);
         services.AddOptions<SmtpSettings>().BindConfiguration(SmtpSettings.SectionName);
         services.AddSingleton<ISmtpTransport, SystemNetSmtpTransport>();
